@@ -1,0 +1,73 @@
+# Data payloads and generated artifacts
+/data/**
+!/data/**/
+!/data/**/.gitkeep
+!/data/**/README.md
+!/data/**/metadata.json
+!/data/**/metadata.yaml
+!/data/**/metadata.yml
+!/data/**/manifest.json
+!/data/**/manifest.yaml
+!/data/**/manifest.yml
+!/data/**/*.py
+!/data/**/*.sh
+/outputs/**
+!/outputs/**/
+!/outputs/**/.gitkeep
+/poc/results/**
+!/poc/results/.gitkeep
+
+# Python and build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# Local environments and editor settings
+.venv/
+venv/
+env/
+ENV/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local credentials
+.env
+.env.*
+!.env.example
+secrets/
+.secrets/
+credentials.json
+api_keys.json
+api_keys.txt
+.netrc
+*.pem
+*.key
+*.p12
+
+# Model checkpoints and caches
+.cache/
+.huggingface/
+huggingface_cache/
+checkpoints/
+!outputs/checkpoints/
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.gguf
+*.onnx
+
+# Local experiment tracking
+*.log
+wandb/
+.wandb/

@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lm49-diffusion-reasoning"
+version = "0.1.0"
+description = "Research project on pseudo-likelihood training for reasoning in diffusion language models"
+readme = "README.md"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
