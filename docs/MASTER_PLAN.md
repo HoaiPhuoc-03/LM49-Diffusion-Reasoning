@@ -1,8 +1,8 @@
 # MASTER PLAN – LM49
 
-**Đề tài:** Training Diffusion Language Models for Reasoning Using Pseudo-Likelihood Functions.
+**Đề tài LM49** – Training Diffusion Language Models for Reasoning Using Pseudo-Likelihood Functions.
 
-**Định hướng:** Giải quyết bài toán LM49; PADRE là tài liệu tham khảo, không bắt buộc tái hiện toàn bộ.
+Nhóm dùng PADRE làm tài liệu tham khảo và chọn phương pháp, mô hình, dữ liệu phù hợp với bài toán LM49.
 
 | Giai đoạn | Nội dung chính | Đầu ra |
 |---|---|---|
@@ -12,11 +12,10 @@
 
 ## GĐ1 – Nghiên cứu và thiết kế
 
-- Phân công 4 thành viên nghiên cứu độc lập; lựa chọn giải pháp cùng nhóm.
+- Khảo sát các phương pháp và thống nhất phương án dựa trên kết quả nghiên cứu.
 - Kiểm chứng PoC, bao gồm ít nhất một bước cập nhật tham số thực tế nếu khả thi.
 - Chốt kiến trúc, phương pháp, model, dataset, baseline và thiết kế thực nghiệm.
-- Deadline nhiệm vụ cá nhân: 23h59 ngày 10/12/2026.
-- Ngày 11/12: Phước chủ trì tổng hợp, kiểm định, hoàn thiện; kết thúc GĐ1 lúc 23h59 ngày 11/12/2026.
+- Đối chiếu lịch nghiên cứu và tổng hợp Master Design trong kế hoạch nội bộ của nhóm.
 
 ## GĐ2 – Cài đặt, thực nghiệm và phân tích
 
@@ -31,6 +30,8 @@
 - Hoàn thiện source code, README, notebook và đóng gói dữ liệu, mã nguồn lên Google Drive; ghi link trong báo cáo.
 - Kiểm tra sản phẩm và chuẩn bị vấn đáp.
 
-**Deadline chính thức:** 31/12/2026. Chưa chốt deadline nội bộ GĐ2, GĐ3.
+Hạn nộp chính thức là **31/12/2026**.
 
-Tài liệu phân công và kế hoạch chung: [Google Docs](https://docs.google.com/document/d/1g48OB7YOEIxLhDV0KJmz83NoLCa1remrOKjhQrBxCcU/edit?tab=t.0).
+## Lưu trữ
+
+GitHub lưu mã nguồn, tài liệu kỹ thuật và cấu hình thực nghiệm. Google Drive của nhóm lưu dữ liệu lớn trong `datasets/`, checkpoint trong `checkpoints/`, kết quả và log dung lượng lớn trong `large_outputs/`, và gói nộp cuối kỳ trong `final_submission/`.
