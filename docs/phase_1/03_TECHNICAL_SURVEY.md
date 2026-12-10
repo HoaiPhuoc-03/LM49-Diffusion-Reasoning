@@ -1,0 +1,257 @@
+# 03 – Technical Survey (GĐ1)
+
+Người viết: Thi. Cập nhật: 10/12/2026. Trạng thái: bản nháp, số đo thật nằm ở [05_FEASIBILITY_REPORT.md](05_FEASIBILITY_REPORT.md).
+
+Mục đích: tổng hợp những gì cần biết về bài báo PADRE, code d1, model LLaDA, phần cứng và dữ liệu để nhóm chốt phương án trong Master Design.
+
+**Quy ước nguồn**
+- **[Đã kiểm]**: đọc trực tiếp từ bài báo, code (kèm số dòng) hoặc model card.
+- **[Đo]**: số đo thật trên Kaggle, chi tiết trong 05.
+- **[Ước tính]**: tự tính, chưa đo.
+- **[Chưa rõ]**: chưa xác minh được.
+
+---
+
+## 1. Bài báo PADRE (EACL 2026) [Đã kiểm, đọc toàn văn]
+
+| Mục | Nội dung | Vị trí |
+|---|---|---|
+| Model | LLaDA-8B; "code and hyperparameter provided in" d1 | §5, chú thích 2 |
+| Phần cứng | 8× A100-80G | §9.1 |
+| Siêu tham số nêu rõ | AdamW, cosine LR, β = (0.9, 0.99), lr 5e-6, che prompt p = 0.15, 10k bước, early stopping theo validation | §9.1 |
+| Không nêu | G (số lời giải/nhóm), độ dài sinh, số bước khử nhiễu, cấu hình LoRA, β của KL, cách tạo validation cho GSM8K, PKL khởi tạo từ Instruct hay từ model đã SFT | — |
+| Reward | Reward tổng hợp format + correctness của d1 | §5 |
+| PKL | Che riêng vị trí i, xấp xỉ π(yⁱ \| y⁻ⁱ) bằng đầu ra bộ khử nhiễu (eq. 16) | §4.3 |
+| Mẹo gộp 1 lượt | Nối x ⊕ y ⊕ L ô mask, gán pos(L+i) = pos(i), dùng attention mask riêng. **Chỉ chính xác với 1 lớp transformer**, nên bài báo đưa ra PKL-U, PKL-T | §4.4 |
+| PKL-U | Mean-field trên tập con U của câu trả lời. U = toàn bộ thì trùng d1; \|U\| = 1 thì là PKL | §9.2 |
+| Chi phí | PKL thô tốn gấp K lần d1. Thực tế chọn ngẫu nhiên vị trí ở mỗi lần backward + gradient accumulation. PKL-U/T tốn mỗi bước bằng d1 | §10 |
+| Hình 4 | Văn bản chỉ nói: "At very low flops, when PKL is still picking random indices, d1 outperforms". Không có số FLOP cụ thể trong văn bản | §10 |
+| Bảng 1 (GSM8K / MATH500 / MATH) | LLaDA 78.3 / 36.2 / 38.9; +SFT 81.1 / 34.8; +diffu-GRPO 81.9 / 39.2; +d1-LLaDA 82.1 / 40.2; **PKL 85.6 / 40.9 / 41.6**; PKL+ 87.3 / 42.4 / 44.3. Bảng ghi "All baseline results are from literature": baseline không chạy lại cùng điều kiện, không có seed hay độ lệch | tr. 5522 |
+| Mâu thuẫn nhỏ | Lời văn: "PKL outperforms all baselines across benchmarks"; nhưng trên MATH, PKL 41.6 < Dream 7B 42.9 và VRPO 42.6; chỉ PKL+ (44.3) cao hơn | §5 |
+| Code PADRE | Không công bố riêng, chỉ dẫn tới d1 | chú thích 2 |
+
+**Hệ quả:** nhóm phải tự cài PKL trên nền code d1. Nhiều siêu tham số phải tự chọn, nên không thể tái lập đúng con số trong Bảng 1. Mục tiêu hợp lý là **so sánh tương đối PKL với diffu-GRPO trong cùng thiết lập**.
+
+---
+
+## 2. Code d1 (`dllm-reasoning/d1`, Apache-2.0, commit `faf85d6`) [Đã kiểm]
+
+### 2.1. Cấu trúc và cấu hình
+
+| Mục | Nội dung |
+|---|---|
+| File chính | `diffu-grpo/diffu_grpo_train.py`, `diffu_grpo_trainer.py`, `diffu_grpo_config.py`, `reward_func.py`, `data_utils.py`, `slurm_scripts/train.yaml`; `eval/generate.py`, `eval/gsm8k.py`, `eval/parsers.py`, `eval/parse_and_get_acc.py` |
+| Chỗ PADRE thay đổi | `_get_per_token_logps` (`diffu_grpo_trainer.py`): d1 che toàn bộ câu trả lời + che prompt với xác suất `p_mask_prompt`, 1 lượt forward. PKL thay cách tính log-prob ở đây |
+| `train.yaml` | G = 6; sinh 256 token; prompt ≤ 200; 128 bước khử nhiễu; block 32; lr 3e-6; β 0.04; ε 0.5; μ = 12; batch 6; grad accum 2; `p_mask_prompt` 0.15; seed 42 |
+| Model mặc định | `model_path: LLaDA-sft-s1k-merged` (`train.yaml` dòng 6), tức model đã SFT. Muốn chạy "diffu-GRPO không SFT" phải ghi đè thành `GSAI-ML/LLaDA-8B-Instruct` |
+| LoRA | r 128, α 64; `target_modules = [q_proj, k_proj, v_proj, o_proj, up_proj, down_proj, gate_proj]` (`diffu_grpo_train.py` dòng 101) |
+| Lượng tử hóa | 4-bit NF4, ghi cứng trong `diffu_grpo_train.py` |
+| Môi trường (`env.yml`) | Python 3.10; torch 2.6.0; transformers 4.49.0; accelerate 1.4.0; bitsandbytes 0.45.3; peft 0.15.1; datasets 3.3.2; trl commit `0f88c17` |
+| Reward GSM8K | 4 thành phần định dạng (tổng ≤ 2.0) + correctness 2.0 |
+| Advantage | `rewards - mean` theo nhóm (`diffu_grpo_trainer.py` dòng 546), không chia độ lệch chuẩn |
+| Đánh giá | `eval/generate.py` (low-confidence remasking); `eval/gsm8k.py` (prompt 0-shot + `<reasoning>`); parser tự viết |
+
+### 2.2. Những điểm phải xử lý khi chạy trên GPU miễn phí
+
+| # | Vấn đề | Vị trí | Hệ quả / cách xử lý |
+|---|---|---|---|
+| 1 | **bf16 ghi cứng** | `diffu_grpo_train.py` dòng 82 (`bnb_4bit_compute_dtype`), 89 (`torch_dtype`) | T4 không có bf16 gốc [Đo, E1], nên phải sửa code để dùng fp16. fp16 có nguy cơ NaN và bị GradScaler bỏ qua bước |
+| 2 | **LoRA lệch tên module** | dòng 101 so với `modeling_llada.py` dòng 557, 562, 856–871 | LLaDA không có `o_proj`, `down_proj`, `gate_proj` (tên tương ứng là `attn_out`, `ff_out`, `ff_proj`). PEFT chỉ báo lỗi khi không khớp tên nào, nên **LoRA chỉ gắn vào q, k, v, up**. E2 kiểm chứng bằng `print_trainable_parameters()` |
+| 3 | **Bộ nhớ pha log-prob** | `_get_per_token_logps` nối μ × G chuỗi (dòng 326–341, gọi ở 464–481) | Mặc định 72 chuỗi → logits ≈ 72 × 456 × 126.464 × 2 byte ≈ 8,3 GB [Ước tính], **rất có thể OOM** trên 16 GB. Phải giảm μ, G hoặc chia nhỏ lượt forward |
+| 4 | **Bẫy μ = 1** | biến `prompt_completion_ids_expanded` tạo ở dòng 464, dùng ở 481 | μ = 1 và β ≠ 0 → `NameError`. Luôn đặt μ ≥ 2 |
+| 5 | **Batch phải bằng G** | comment dòng 418–420 | Code đúng khi `num_generations == per_device_train_batch_size`; nhỏ hơn có thể đọc nhầm vào padding |
+| 6 | Import thừa | `wandb` (dòng 2); `reward_func.py` có `import resource` (chỉ Unix) | Phải cài `wandb`; không chạy trực tiếp trên Windows |
+| 7 | Không cần flash-attn | `train.yaml` dòng 8 có `attn_implementation: flash_attention_2` nhưng code không dùng | T4 không cần flash-attn |
+| 8 | Phiên bản thư viện | `env.yml` | Kaggle hiện tại (Python 3.13, torch 2.11 + CUDA 13.0) lệch xa; bitsandbytes 0.45.3 không chạy được trên GPU, phải dùng 0.50.2 [Đo, xem 05 mục 2] |
+| 9 | `eval/generate.py` gọi `dist.get_rank()` | `eval/generate.py` | Chạy 1 tiến trình phải thay `dist` bằng stub (notebook PoC đã làm) |
+
+**Câu hỏi thiết kế (cho Phước/Phong):** có sửa `target_modules` cho đúng tên của LLaDA không (thêm `attn_out`, `ff_proj`, `ff_out`)? Sửa thì LoRA phủ đủ các lớp, nhưng không còn giống thiết lập d1. Vì nhóm tự chạy lại baseline, điều kiện cần chỉ là **hai phương pháp dùng chung một thiết lập**.
+
+---
+
+## 3. Model LLaDA-8B-Instruct (MIT) [Đã kiểm]
+
+| Mục | Nội dung |
+|---|---|
+| Kích thước | `d_model` 4096, 32 lớp, 32 head (KV 32), `mlp_hidden_size` 12288, vocab 126.464, `weight_tying` false; trọng số ≈ 16 GB bf16 (6 file safetensors) |
+| Tokenizer | `PreTrainedTokenizerFast`; mask id 126336; stop token 126081 (`<\|endoftext\|>`), 126348 (`<\|eot_id\|>`) |
+| transformers | README ghi 4.38.2; `config.json` ghi 4.46.3; d1 dùng 4.49.0 |
+| RoPE | Vị trí sinh bằng `torch.arange(seq_len)`; `LLaDAModel.forward` (dòng 1174) và `LLaDAModelLM.forward` (dòng 1408) **không nhận `position_ids`** |
+| Attention | SDPA, `is_causal=False`; nhận `attention_bias` 4D |
+| KV cache | Không có: mỗi bước khử nhiễu chạy lại toàn bộ chuỗi, nên sinh chậm |
+| Gradient checkpointing | Chỉ có `set_activation_checkpointing` (dòng 603, 1018); không khai báo `supports_gradient_checkpointing`, nên cờ của HF Trainer có thể báo lỗi |
+
+**Hệ quả cho cài đặt PKL (chuyển cho Phong):**
+- Mẹo gộp 1 lượt (§4.4) cần gán cùng vị trí cho các ô mask, mà forward không nhận `position_ids`, nên **phải sửa RoPE trong `modeling_llada.py`**.
+- Hai cách không cần sửa model: "PKL chọn ngẫu nhiên k vị trí" và **PKL-U** (che tập con U của câu trả lời thay vì che hết). Chi phí PKL-U bằng d1. Cách hiểu PKL-U này cần Phong đối chiếu lại với §4.4 và §9.2.
+
+---
+
+## 4. Model ứng viên và dự phòng
+
+| Model | Tham số | License | Ghi chú | GSM8K |
+|---|---|---|---|---|
+| **LLaDA-8B-Instruct** | 8B | MIT | Model của bài báo và d1; lựa chọn chính | 78.3 (Bảng 1 PADRE) |
+| LLaDA-MoE-7B-A1B-Instruct | 7B, 1.4B hoạt động | Apache-2.0 | Rẻ tính toán nhưng bộ nhớ như 7B; d1 + MoE + 4-bit chưa chắc chạy | [Chưa rõ] |
+| Dream-v0-Instruct-7B | ~7–8B | Apache-2.0 | Code riêng, không dùng chung d1 | 81.1 (trích lại) |
+| `dllm-hub/Qwen3-0.6B-diffusion-*` | ~0.6–0.8B | [Chưa rõ] | Framework `ZHZisZZ/dllm` có diffu-GRPO; chưa rõ có bản instruct | [Chưa rõ] |
+| SMDM 1.1B | 1.1B | [Chưa rõ] | Có checkpoint GSM8K, code cũ | [Chưa rõ] |
+
+**Tiêu chí chọn model nhỏ khi phải dự phòng:** độ chính xác GSM8K trước huấn luyện không được gần 0.
+- Advantage = reward − trung bình nhóm. Nếu cả G lời giải đều sai, advantage vẫn khác 0 nhờ điểm định dạng, nên model **chỉ học định dạng mà không có tín hiệu đúng/sai**.
+- Ví dụ: G = 6, model đúng 5% → 0,95⁶ ≈ 74% số prompt không có tín hiệu đúng/sai. Model đúng 50% → chỉ ≈ 3% số nhóm toàn đúng hoặc toàn sai.
+
+---
+
+## 5. Phần cứng và bộ nhớ
+
+### 5.1. GPU miễn phí
+
+| Mục | Thông tin | Nguồn |
+|---|---|---|
+| Kaggle quota | 30 giờ GPU/tuần mỗi tài khoản | [Đo] trang quota tài khoản Thi, 09/12/2026 |
+| Kaggle GPU | 2× Tesla T4, 15,6 GB mỗi GPU, compute capability 7.5, **không có bf16 gốc** | [Đo] E1 |
+| Kaggle phần mềm | Python 3.13, torch 2.11.0 + CUDA 13.0 | [Đo] E1 |
+| Phiên tương tác | Hỏi "Are you still there?" sau 40 phút không thao tác | [Đo] quan sát 10/12 |
+| Thời lượng phiên tối đa | 12 giờ | [Chưa rõ] nguồn thứ cấp |
+| Colab miễn phí | T4 ~15 GB | [Chưa rõ] |
+| flash-attn | Không cần (mục 2.2 #7) | [Đã kiểm] |
+
+Lưu ý: `torch.cuda.is_bf16_supported()` trả về True trên T4 vì tính cả chế độ giả lập [Đo, E1]. Phải xác định bf16 gốc bằng compute capability ≥ 8.0.
+
+Trainer của d1 chạy 1 tiến trình trên 1 GPU, nên GPU thứ hai của Kaggle không được dùng.
+
+### 5.2. Bộ nhớ theo cách huấn luyện LLaDA-8B [Ước tính; E2/E4 đo]
+
+Số tham số LoRA với các module d1 thực sự gắn được (q, k, v: 4096→4096; up: 4096→12288):
+- mỗi lớp: 3 × r × 8.192 + r × 16.384 = 40.960 × r;
+- 32 lớp: ≈ **1,31 triệu × r**.
+
+Mỗi tham số học được tốn khoảng 16 byte (trọng số fp32 + gradient + 2 trạng thái AdamW).
+
+| Cách | Trọng số model | LoRA + optimizer | Tổng chưa tính activation | Vừa T4 16 GB? |
+|---|---|---|---|---|
+| Full fine-tune (bf16 + AdamW) | 16 GB | ~128 GB | > 140 GB | Không |
+| LoRA r = 128, model bf16 | 16 GB | ~2,7 GB | ~18,7 GB | Không |
+| **LoRA r = 128 + 4-bit NF4** (mặc định d1) | ~4,8–5,6 GB* | ~2,7 GB | **~7,5–8,3 GB** | Có thể |
+| **LoRA r = 32 + 4-bit NF4** | ~4,8–5,6 GB* | ~0,7 GB | **~5,5–6,3 GB** | Có |
+
+\* Embedding và lớp đầu ra (2 × 126.464 × 4096 ≈ 1 tỉ tham số), nếu giữ 16-bit, tốn ~2,1 GB. Lớp đầu ra của LLaDA tên `ff_out` chứ không phải `lm_head`, nên chưa rõ bitsandbytes có lượng tử hóa nó không. E2 đo điều này (`linear_not_quantized`).
+
+Kết luận: chỉ LoRA + 4-bit là khả thi. Phần còn lại của 16 GB dành cho activation và logits (mỗi chuỗi 456 token: logits ≈ 115 MB ở fp16), và chính phần này quyết định G, μ tối đa.
+
+---
+
+## 6. Chi phí tính toán [Ước tính; E3/E4 thay bằng số đo]
+
+1 lượt forward ≈ 2 × số tham số × số token; LLaDA không có KV cache. Cấu hình d1, model 8B:
+
+| Việc | FLOP |
+|---|---|
+| 1 lượt forward (456 token) | 7,3 × 10¹² |
+| Sinh 1 lời giải (128 bước) | 9,3 × 10¹⁴ |
+| Sinh G = 6 lời giải | 5,6 × 10¹⁵ |
+| Log-prob cũ + tham chiếu (2 × μ × G lượt forward) | ~1,05 × 10¹⁵ |
+| Cập nhật (μ = 12, forward + backward, 6 lời giải) | ~1,6 × 10¹⁵ |
+| **Tổng / prompt huấn luyện** | **~8,2 × 10¹⁵** |
+| **Đánh giá toàn bộ GSM8K test (1.319 câu)** | **~1,2 × 10¹⁸** |
+
+Ngân sách 30 giờ T4 ở **cận trên** 10–25 TFLOPS: ≈ 1–2,7 × 10¹⁸ FLOP. 4-bit bitsandbytes chậm hơn fp16 thuần, nên thực tế có thể thấp hơn.
+
+Hệ quả, nếu số đo không khác nhiều:
+1. Đánh giá 1 lần toàn bộ test có thể tốn **14–34 giờ GPU trở lên**. Cần sinh ngắn hơn, dùng tập test con cố định seed + bootstrap, hoặc model nhỏ. E3 đo giây/câu thật để tính lại.
+2. Huấn luyện: 1 tài khoản/tuần ≈ 130–330 prompt (8B, cấu hình d1), có thể ít hơn.
+3. Ngân sách của nhóm rất nhỏ so với bài báo (8× A100, 10k bước). Bài báo nói ở FLOP rất thấp thì d1 tốt hơn PKL, nên nhóm nhiều khả năng ở vùng đó. Không so định lượng được, vì bài báo không nêu số FLOP và cách đếm.
+
+**Gợi ý câu hỏi nghiên cứu:** "Ưu thế của PKL so với diffu-GRPO có còn ở ngân sách tính toán nhỏ không?"
+
+---
+
+## 7. Baseline
+
+| Tên (Bảng 1 PADRE) | Là gì | GSM8K / MATH500 |
+|---|---|---|
+| LLaDA 8B | Model gốc (Instruct) | 78.3 / 36.2 |
+| + SFT | Chỉ SFT trên s1K | 81.1 / 34.8 |
+| **+ diffu-GRPO** | Chỉ RL từ model gốc, **không SFT** | 81.9 / 39.2 |
+| + d1-LLaDA | SFT rồi diffu-GRPO ("d1" đầy đủ) | 82.1 / 40.2 |
+| PKL | RL pseudo-likelihood; không rõ có SFT trước không | 85.6 / 40.9 |
+
+**Đề xuất:** baseline chính là **diffu-GRPO không SFT, cùng checkpoint Instruct, cùng LoRA, cùng cấu hình**. Khi đó PKL chỉ khác baseline ở cách tính log-prob. Trong báo cáo gọi là "diffu-GRPO", không gọi "d1". Thêm "LLaDA-8B-Instruct không huấn luyện" làm mốc tham chiếu (chỉ cần đánh giá).
+
+---
+
+## 8. Dữ liệu
+
+| Dataset | Quy mô | Ghi chú |
+|---|---|---|
+| GSM8K (`openai/gsm8k`) | 7.473 train / 1.319 test | Không có dev, nên phải tách từ train với seed cố định và lưu ID. Notebook PoC dùng 20 câu dev từ train (seed 42) |
+| MATH500 | 500 | Chỉ có test |
+| `hllj/vi_gsm8k` | `vi_train.json`, `vi_test.json` | MIT; dịch bằng GPT-3.5, nên phải đọc mẫu để kiểm số liệu và đáp án |
+| Dữ liệu giữa kỳ (CV11 Hán Nôm, batch D) | 13 bài; 13.966 chữ (444 `[MASK]`); 903 cặp câu | File text: `Text/Han`, `Text/PhienAm`, `Dataset1_OCR/<bài>/rec_gt.txt`, `Dataset2_DichNghia/.../*_dich_am_parallel.tsv` |
+
+Có hai cách dùng dữ liệu giữa kỳ để lấy điểm cộng (thí nghiệm phụ, quy mô nhỏ):
+
+| | A. Phiên âm Hán Việt | B. Khôi phục chữ bị che |
+|---|---|---|
+| Input → Output | `乾安寺碑記` → chuỗi âm tiết | `乾安寺[M]記` → `碑` |
+| Nhãn | `*_dich_am_parallel.tsv` (gióng 1–1) | `Text/Han/*.txt`, che nhân tạo; không dùng `[MASK]` thật |
+| Chấm điểm | % âm tiết đúng vị trí; phải chốt cách xử lý lệch độ dài | Exact match từng chữ |
+| Chia tập | Theo bài, không theo câu (tránh rò rỉ) | Theo bài |
+| Cần đo trước (E0) | Số token / âm tiết | % chữ Hán = 1 token |
+
+**TODO (E0 chưa chạy):** độ phủ tokenizer LLaDA với chữ Hán giữa kỳ, phân bố độ dài prompt GSM8K so với `max_prompt_length = 200`, thống kê và 10 cặp mẫu `vi_gsm8k`. Nếu tokenizer tách vụn nhiều chữ Hán thì nhiệm vụ B khó khả thi.
+
+---
+
+## 9. Rủi ro kỹ thuật
+
+| Rủi ro | Dấu hiệu | Xử lý |
+|---|---|---|
+| fp16 trên T4 gây NaN | logits NaN ở E3/E4 | Tính phần nhạy bằng fp32, hoặc 8-bit; không được thì dùng model dự phòng |
+| GradScaler bỏ qua bước | scale giảm, LoRA không đổi | Chạy ≥ 4 bước; giảm `init_scale` hoặc giữ LoRA fp32 |
+| OOM ở pha log-prob (μ × G chuỗi) | OOM trước `compute_loss` | Giảm μ, rồi G; chia lượt forward |
+| μ = 1 với β ≠ 0 | `NameError` | Luôn μ ≥ 2 |
+| Cờ gradient checkpointing của Trainer | lỗi không hỗ trợ | Dùng `set_activation_checkpointing` |
+| Môi trường Kaggle thay đổi | lỗi import / bitsandbytes / remote code | Ghim `revision` của model; ô cài đặt kiểm tra lượng tử hóa 4-bit thật trên GPU; ghi phiên bản vào kết quả |
+| Đánh giá quá đắt | giây/câu lớn ở E3 | Test con cố định seed + bootstrap, sinh 128 token |
+| Parser d1 chấm sai | `\boxed{1,000}` → 1.0; `\boxed{\frac{1}{2}}` → 1.0 | Giữ parser d1 để so sánh công bằng; lưu toàn bộ lời giải để chấm lại nếu đổi parser |
+| `vi_gsm8k` dịch sai số liệu | đáp án lệch bản gốc | Đếm tỉ lệ lệch trên mẫu; chỉ dùng nếu thấp |
+
+---
+
+## 10. Chưa xác minh
+
+| Mục | Cách xác minh | Trạng thái |
+|---|---|---|
+| VRAM sau khi load 8B 4-bit, lớp nào không bị lượng tử hóa | E2 | Đang chạy trên Kaggle |
+| Số tham số LoRA thật và module được gắn | E2 (`print_trainable_parameters`) | Đang chạy |
+| Giây/câu khi sinh, tỉ lệ bị cắt, NaN với fp16 | E3 | Đang chạy |
+| Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (cần patch d1) | Chưa làm |
+| Chi phí PKL-U / PKL k vị trí | E5 | Chưa làm |
+| Model nhỏ dự phòng | E6 | Chưa làm |
+| Độ phủ tokenizer với chữ Hán, độ dài prompt | E0 | Chưa làm |
+| Kaggle phiên tối đa 12 giờ | Tài liệu Kaggle | Chưa kiểm |
+
+---
+
+## 11. Câu hỏi cần nhóm chốt
+
+1. Câu hỏi nghiên cứu: "PKL vs diffu-GRPO ở ngân sách nhỏ"?
+2. Baseline chính: diffu-GRPO không SFT (mục 7)?
+3. Có sửa `target_modules` của LoRA cho đúng tên LLaDA không (mục 2.2)?
+4. Mỗi thành viên có GPU Kaggle không, quota bao nhiêu? (Quyết định số prompt huấn luyện được.)
+5. Dữ liệu điểm cộng: `vi_gsm8k`, dữ liệu giữa kỳ (A hay B), hay cả hai?
+
+---
+
+## 12. Nguồn
+
+- PADRE: https://aclanthology.org/2026.eacl-long.257.pdf
+- d1 (commit `faf85d6`): https://github.com/dllm-reasoning/d1. Đã đọc `diffu-grpo/diffu_grpo_trainer.py`, `diffu_grpo_train.py`, `diffu_grpo_config.py`, `data_utils.py`, `reward_func.py`, `slurm_scripts/train.yaml`, `env.yml`, `eval/*`
+- LLaDA: https://github.com/ML-GSAI/LLaDA; https://huggingface.co/GSAI-ML/LLaDA-8B-Instruct (revision `08b83a6`; `config.json`, `modeling_llada.py`)
+- LLaDA-MoE: https://huggingface.co/inclusionAI/LLaDA-MoE-7B-A1B-Instruct
+- Dream: https://huggingface.co/Dream-org/Dream-v0-Instruct-7B
+- Model nhỏ: https://github.com/ZHZisZZ/dllm, https://huggingface.co/dllm-hub, https://github.com/ml-gsai/smdm
+- Tiếng Việt: https://huggingface.co/datasets/hllj/vi_gsm8k
+- Số đo Kaggle: [05_FEASIBILITY_REPORT.md](05_FEASIBILITY_REPORT.md), notebook `poc/notebooks/poc_gpu_llada.ipynb`
