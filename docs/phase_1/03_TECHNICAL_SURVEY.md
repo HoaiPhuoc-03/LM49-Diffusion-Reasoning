@@ -226,7 +226,7 @@ Có hai cách dùng dữ liệu giữa kỳ để lấy điểm cộng (thí ngh
 |---|---|---|
 | VRAM sau khi load 8B 4-bit, lớp nào không bị lượng tử hóa | E2 | **Đã đo** (05 mục 3): 5,67 GB; `ff_out` đầu ra giữ 16-bit |
 | Số tham số LoRA thật và module được gắn | E2 (`print_trainable_parameters`) | **Đã đo** (05 mục 3.2): 41.943.040 (r = 32), chỉ q, k, v, up |
-| Giây/câu khi sinh, tỉ lệ bị cắt, NaN với fp16 | E3 | **Đã đo** (05 mục 4): 29,6 s (gen 128), 73,0 s (gen 256), không NaN |
+| Giây/câu khi sinh, tỉ lệ bị cắt, NaN với fp16 | E3 | **Đã đo** (05 mục 4, 20 câu dev): 30,2 s (gen 128), 74,4 s (gen 256), không bị cắt, không NaN |
 | Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (cần patch d1) | Chưa làm |
 | Chi phí PKL-U / PKL k vị trí | E5 | Chưa làm |
 | Model nhỏ dự phòng | E6 | Chưa làm |

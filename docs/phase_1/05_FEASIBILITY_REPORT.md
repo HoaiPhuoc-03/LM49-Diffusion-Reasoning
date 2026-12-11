@@ -1,12 +1,19 @@
 # 05 – Feasibility Report (GĐ1)
 
-Người viết: Thi. Cập nhật: 11/12/2026. Trạng thái: E1, E2, E3 đã chạy (bản rút gọn 10 câu dev); E0, E4–E6 chưa làm.
+Người viết: Thi. Cập nhật: 11/12/2026. Trạng thái: E1, E2, E3 đã chạy (lượt đầy đủ 20 câu dev); E0, E4–E6 chưa làm.
 
 Câu hỏi của báo cáo: **với GPU miễn phí của nhóm, có chạy nổi LLaDA-8B + diffu-GRPO/PKL không, và ở cấu hình nào?**
 
 Khảo sát nền (bài báo, code d1, LLaDA, ước tính bộ nhớ và FLOP): [03_TECHNICAL_SURVEY.md](03_TECHNICAL_SURVEY.md). Báo cáo này chỉ ghi **số đo thật**; phần chưa đo ghi TODO kèm lý do.
 
-**Nguồn số đo:** notebook `poc/notebooks/poc_gpu_llada.ipynb` (commit `1cf7b9c`) chạy trên Kaggle lúc 2026-12-10T23:38Z–23:58Z (06:38–06:58 ngày 11/12 giờ Việt Nam). Bản notebook đã chạy, kèm toàn bộ output, lưu ở [`poc/evidence/poc_gpu_llada_run_20261210T2338Z.ipynb`](../../poc/evidence/poc_gpu_llada_run_20261210T2338Z.ipynb). Gói `poc_results.zip` (các file `evidence/*.json` và lời giải từng câu) **bị mất** do phiên Kaggle bị dừng trước khi tải về. Vì vậy mọi số dưới đây lấy từ output in dưới các ô, và không có văn bản lời giải ngoài câu smoke.
+**Nguồn số đo:** notebook `poc/notebooks/poc_gpu_llada.ipynb` (commit `1cf7b9c`), chạy 2 lượt trên Kaggle, cùng code, cùng cấu hình sinh:
+
+| Lượt | Thời gian (UTC) | Câu dev | Bằng chứng |
+|---|---|---|---|
+| **Chính** (`20261211T005306Z`) | 2026-12-11 00:53–01:30 (07:53–08:30 giờ Việt Nam) | 20 | [`poc/evidence/run_20261211T0053Z/`](../../poc/evidence/run_20261211T0053Z/): `poc_gpu_result.json`, `evidence/*.json`, log `.txt` và **lời giải từng câu** (`e3_generations_*.json`) |
+| Rút gọn (trước đó) | 2026-12-10 23:38–23:58 | 10 | [`poc/evidence/poc_gpu_llada_run_20261210T2338Z.ipynb`](../../poc/evidence/poc_gpu_llada_run_20261210T2338Z.ipynb) (chỉ output notebook; `poc_results.zip` bị mất vì dừng phiên trước khi tải) |
+
+Mọi số trong báo cáo lấy từ **lượt chính**, trừ chỗ ghi rõ "lượt rút gọn". Hai lượt dùng **hai tập câu dev khác nhau, không trùng câu nào** (xem mục 4), nên độ chính xác của hai lượt không so trực tiếp được.
 
 ---
 
@@ -17,14 +24,15 @@ Khảo sát nền (bài báo, code d1, LLaDA, ước tính bộ nhớ và FLOP):
 | E0 | Tokenizer với chữ Hán giữa kỳ; độ dài prompt GSM8K; `vi_gsm8k` | Chưa chạy | TODO |
 | E1 | Môi trường Kaggle | **Xong** | 2× T4 15,6 GB, không có bf16 gốc; Python 3.13, torch 2.11 + CUDA 13.0 |
 | E2 | Load 8B 4-bit NF4; gắn LoRA đúng cấu hình d1 | **Xong** | VRAM sau load **5,67 GB**; LoRA d1 r = 32 chỉ gắn vào **q, k, v, up** → **41.943.040** tham số |
-| E3 | Sinh lời giải GSM8K (10 câu dev) | **Xong** | **29,6 s/câu** (gen 128) và **73,0 s/câu** (gen 256, cấu hình d1); không NaN; VRAM đỉnh ≤ 6,22 GB |
+| E3 | Sinh lời giải GSM8K (20 câu dev) | **Xong** | **30,2 s/câu** (gen 128, đúng 14/20) và **74,4 s/câu** (gen 256, cấu hình d1, đúng 17/20); không NaN; VRAM đỉnh ≤ 6,28 GB |
 | E4 | 1 bước cập nhật thật bằng trainer d1 | Chưa làm | Cần patch d1 (bf16 → fp16) |
 | E5 | Chi phí PKL-U / PKL k vị trí | Chưa làm | Chờ E4 |
 | E6 | Model nhỏ dự phòng | Không cần ở bước này | 8B load và sinh được |
 
 **Kết luận:**
-- **LLaDA-8B-Instruct chạy được trên 1 GPU T4 của Kaggle** (4-bit NF4, fp16): load, forward và sinh lời giải đều ổn định, không NaN, chỉ dùng tối đa 6,2 GB trong 15,6 GB VRAM.
-- **Chi phí sinh là nút thắt chính.** Đánh giá toàn bộ GSM8K test (1.319 câu) theo cấu hình d1 (gen 256) mất ≈ **26,8 giờ GPU**, gần hết quota 30 giờ/tuần của một tài khoản. Với gen 128 thì mất ≈ 10,8 giờ.
+- **LLaDA-8B-Instruct chạy được trên 1 GPU T4 của Kaggle** (4-bit NF4, fp16): load, forward và sinh lời giải đều ổn định, không NaN, chỉ dùng tối đa 6,3 GB trong 15,6 GB VRAM.
+- **Chi phí sinh là nút thắt chính.** Đánh giá toàn bộ GSM8K test (1.319 câu) theo cấu hình d1 (gen 256) mất ≈ **27,3 giờ GPU**, gần hết quota 30 giờ/tuần của một tài khoản. Với gen 128 thì mất ≈ 11,1 giờ.
+- **Gen 128 rẻ hơn 2,5 lần nhưng có dấu hiệu làm giảm chất lượng:** 18/20 lời giải dùng hết ngân sách 128 token, lỗi định dạng 40% (gen 256: 15%), đúng 14/20 so với 17/20. Mẫu 20 câu quá nhỏ để kết luận chắc (mục 4.2).
 - Theo quy tắc quyết định của kế hoạch PoC: 8B load và sinh được, không NaN → bước tiếp theo là **E4 trên 8B**, không chuyển sang model nhỏ.
 
 ---
@@ -40,7 +48,7 @@ Khảo sát nền (bài báo, code d1, LLaDA, ước tính bộ nhớ và FLOP):
 | Thư viện thực tế | transformers 4.49.0, peft 0.15.1, accelerate 1.4.0 (theo `env.yml` d1); **bitsandbytes 0.50.2** (d1 ghim 0.45.3, xem mục 2); datasets 4.8.5, numpy 2.1.3 (sẵn của Kaggle) |
 | d1 | clone đúng commit `faf85d6dcea40477c722c467023c73b08a46cb82` |
 | Model | `GSAI-ML/LLaDA-8B-Instruct`, revision `08b83a6feb34df1a6011b80c3c00c7563e963b07` |
-| Quota GPU | **30 giờ/tuần** (trang quota tài khoản, 09/12/2026). Đã dùng 2 giờ 13 phút trước lượt chạy này |
+| Quota GPU | **30 giờ/tuần** (trang quota tài khoản, 09/12/2026). Đã dùng 2 giờ 13 phút trước lượt rút gọn và **4 giờ 46 phút trước lượt chính** (ghi trong `CONFIG.kaggle_gpu_quota`) |
 
 So với môi trường d1 (Python 3.10, torch 2.6.0), Kaggle lệch cả Python lẫn torch/CUDA. Đây là rủi ro tái lập cần ghi trong báo cáo cuối.
 
@@ -52,14 +60,14 @@ So với môi trường d1 (Python 3.10, torch 2.6.0), Kaggle lệch cả Python
 |---|---|---|---|
 | 1 | E2a lỗi khi load: `libbitsandbytes_cpu.so: undefined symbol: cquantize_blockwise_fp16_nf4` | bitsandbytes 0.45.3 (bản d1 ghim) **không có bản dựng cho CUDA 13.0**, nên tự chuyển sang thư viện CPU. Import vẫn thành công, chỉ lộ lỗi khi lượng tử hóa | Ô cài đặt kiểm tra bằng **một phép lượng tử hóa 4-bit NF4 thật trên GPU**, không chỉ import. Kiểm tra hỏng thì tự nâng bitsandbytes |
 | 2 | Sau khi nâng: transformers không import được (`huggingface-hub>=0.26.0,<1.0 is required ... found 2.6.0`) | Lệnh dự phòng ban đầu nâng cả `datasets`, kéo theo huggingface-hub 2.6.0 | Chỉ nâng riêng bitsandbytes với `--no-deps`. Môi trường đã hỏng thì phải mở phiên Kaggle mới (restart kernel không gỡ được gói đã cài) |
-| 3 | Sau sửa: kiểm tra ra `bnb 0.50.2` – `bnb 4-bit quantization on GPU: OK` | — | **Dùng bitsandbytes 0.50.2** |
+| 3 | Sau sửa: kiểm tra ra `bnb 0.50.2` – `bnb 4-bit quantization on GPU: OK` | — | **Dùng bitsandbytes 0.50.2**. Ở lượt chính, nhánh dự phòng tự kích hoạt và qua kiểm tra ngay, không cần thao tác tay (`install.steps` trong `poc_gpu_result.json`) |
 | 4 | Pip báo xung đột với gradio, diffusers, litellm, bigframes, cudf | Gói cài sẵn của Kaggle | Không ảnh hưởng: notebook không dùng các gói này |
 | 5 | Log in `Could not find cuda drivers on your machine, GPU will not be used` | Thông báo của TensorFlow khi import | Không ảnh hưởng: torch nhận đủ 2 GPU |
 
 Quan sát về cách dùng Kaggle:
 - Phiên tương tác hiện hộp "Are you still there?" sau **40 phút** không thao tác. Phải có người bấm giữ phiên trong các lượt chạy dài; một lượt chạy ban đêm đã mất vì lý do này.
 - Một lượt chạy nền (Save Version, GPU T4 x2) đứng ở trạng thái **Queued** khoảng 1 giờ mà chưa bắt đầu, nên đã hủy. Chưa rõ nguyên nhân.
-- **Dừng phiên là mất `/kaggle/working`.** Phải tải kết quả trước khi bấm Stop session (lượt này đã mất `poc_results.zip`, chỉ còn output trong notebook).
+- **Dừng phiên là mất `/kaggle/working`.** Phải tải kết quả trước khi bấm Stop session (lượt rút gọn đã mất `poc_results.zip`, chỉ còn output trong notebook).
 
 ---
 
@@ -70,8 +78,8 @@ Quan sát về cách dùng Kaggle:
 | Số đo | Kết quả | Kỳ vọng trong 03 |
 |---|---|---|
 | Compute dtype | fp16 (tự chọn vì không có bf16 gốc) | fp16 |
-| Thời gian tải trọng số (16 file, ≈ 16 GB) | 60,2 s | — |
-| Thời gian load lên GPU | 61,5 s | — |
+| Thời gian tải trọng số (16 file, ≈ 16 GB) | 73,0 s (lượt rút gọn: 60,2 s) | — |
+| Thời gian load lên GPU | 55,8 s (lượt rút gọn: 61,5 s) | — |
 | VRAM sau load | **5,673 GB** allocated (max 5,782 GB; `nvidia-smi` 5817 MiB) | ~4,8–5,6 GB |
 | Số lớp `Linear4bit` | 224 (= 32 lớp × 7) | — |
 | Lớp **không** bị lượng tử hóa | `model.transformer.ff_out` (lớp đầu ra 4096 → 126.464) | Có thể |
@@ -110,21 +118,51 @@ Lưu ý: danh sách đúng tên LLaDA khớp **cả lớp đầu ra** `model.tra
 ## 4. E3 – Sinh lời giải GSM8K [Đo]
 
 Thiết lập:
-- **10 câu dev** lấy ngẫu nhiên (seed 42) từ **train** của `openai/gsm8k` (chỉ số: 642, 666, 703, 1505, 3233, 3277, 4887, 5210, 5777, 6412); không dùng test.
-- Bản rút gọn vì thiếu thời gian: `n_dev = 10`, `max_seconds_per_config = 900`. Cả hai cấu hình đều chạy đủ 10 câu, không chạm giới hạn thời gian.
+- **20 câu dev** lấy ngẫu nhiên (seed 42) từ **train** của `openai/gsm8k` (7.473 câu); không dùng test. Chỉ số: 641, 665, 702, 957, 1503, 3229, 3272, 3365, 3833, 3929, 4880, 5203, 5358, 5493, 5683, 5769, 5871, 6274, 6404, 7283.
+- `n_dev = 20`, `max_seconds_per_config = 3600`. Cả hai cấu hình chạy đủ 20 câu, không chạm giới hạn thời gian. Toàn bộ E3 (smoke + 2 cấu hình) mất 2.123 s.
 - Prompt và hàm sinh giống bước đánh giá của d1: 0-shot + `<reasoning>`, low-confidence remasking, temperature 0, batch 1, GPU 0.
+- Câu smoke (dev 641, gen 128): 27,2 s, đúng (`\boxed{100}`), đủ thẻ `<answer> … </answer>`.
 
-| Cấu hình (gen / steps / block) | Số câu | giây/câu (TB / trung vị / max) | Giờ GPU ước tính cho 1.319 câu test | Bị cắt | Lỗi định dạng | Logits hữu hạn | Đúng (Wilson 95%) | Token sinh hiệu dụng (TB) | VRAM đỉnh (allocated / reserved) |
-|---|---|---|---|---|---|---|---|---|---|
-| 128 / 64 / 32 | 10 | **29,55** / 30,26 / 31,46 | **10,8** | 0% | 10% | Có | 10/10 [0,72; 1,00] | 114,0 | 6,06 / 6,68 GB |
-| 256 / 128 / 32 (cấu hình d1) | 10 | **73,02** / 74,22 / 76,40 | **26,8** | 0% | 30% | Có | 10/10 [0,72; 1,00] | 221,3 | 6,22 / 7,51 GB |
+### 4.1. Kết quả
+
+| Cấu hình (gen / steps / block) | Số câu | giây/câu (TB / trung vị / max) | Giờ GPU ước tính cho 1.319 câu test | Bị cắt | Lỗi định dạng | Có `\boxed{}` | Logits hữu hạn | Đúng (Wilson 95%) | Token sinh hiệu dụng (TB) | VRAM đỉnh (max allocated / reserved) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 128 / 64 / 32 | 20 | **30,18** / 30,53 / 31,89 | **11,1** | 0% | 40% | 100% | Có | 14/20 = 70% [0,48; 0,85] | 125,2 | 6,12 / 7,03 GB |
+| 256 / 128 / 32 (cấu hình d1) | 20 | **74,39** / 74,52 / 80,81 | **27,3** | 0% | 15% | 95% | Có | 17/20 = 85% [0,64; 0,95] | 223,2 | 6,28 / 8,35 GB |
+| *Lượt rút gọn, 128 / 64 / 32* | *10* | *29,55 / 30,26 / 31,46* | *10,8* | *0%* | *10%* | *100%* | *Có* | *10/10 [0,72; 1,00]* | *114,0* | *6,06 / 6,68 GB* |
+| *Lượt rút gọn, 256 / 128 / 32* | *10* | *73,02 / 74,22 / 76,40* | *26,8* | *0%* | *30%* | *100%* | *Có* | *10/10 [0,72; 1,00]* | *221,3* | *6,22 / 7,51 GB* |
+
+Lượt rút gọn dùng 10 câu dev khác (642, 666, 703, 1505, 3233, 3277, 4887, 5210, 5777, 6412), không trùng câu nào với lượt chính. Tốc độ hai lượt khớp nhau (lệch khoảng 2%), nên số giây/câu đủ tin để lập ngân sách.
 
 Ghi chú:
-- Prompt dài nhất 166 token, dưới giới hạn `max_prompt_length = 200` của d1 (trên 10 câu này; E0 sẽ đo trên toàn bộ train).
-- "Lỗi định dạng" = model đã dừng (có token kết thúc) nhưng không có `</answer>`. Tỉ lệ này cao hơn ở gen 256, dù vẫn có `\boxed{}` trong 100% câu. Do mất file lời giải, chưa xem được cụ thể các câu lỗi.
-- 10/10 đúng trên 10 câu chỉ cho biết model gốc giải được GSM8K. Sai số rất lớn (Wilson 95%: 72–100%), **không dùng để so sánh**. Bài báo báo cáo 78,3% trên test.
-- Cột "Đúng" dùng parser của d1, giữ nguyên để so sánh công bằng. Parser này chấm sai vài dạng (`\boxed{1,000}` → 1.0, `\boxed{\frac{1}{2}}` → 1.0).
-- Thời gian mỗi bước khử nhiễu: ≈ 0,46 s (gen 128) và ≈ 0,57 s (gen 256). Ví dụ câu smoke (dev 642) trả lời đúng định dạng `<reasoning> … </reasoning><answer>\boxed{15}</answer>`.
+- Prompt dài nhất 210 token (dev 6274), **vượt** `max_prompt_length = 200` của d1. Trainer d1 cắt từ bên trái, giữ 200 token cuối (`diffu_grpo_trainer.py` dòng 399–401), nên prompt kiểu này sẽ mất phần đầu. Prompt huấn luyện của d1 có thể khác prompt đánh giá đôi chút; E0 cần đo tỉ lệ prompt > 200 token trên toàn bộ train bằng đúng prompt huấn luyện.
+- Thời gian mỗi bước khử nhiễu: ≈ 0,47 s (gen 128) và ≈ 0,58 s (gen 256).
+- Cột "Đúng" dùng parser của d1, giữ nguyên để so sánh công bằng. Parser này chấm sai vài dạng (`\boxed{1,000}` → 1.0, `\boxed{\frac{1}{2}}` → 1.0). Trong 40 lời giải của lượt chính không gặp dạng này.
+- Bài báo báo cáo 78,3% cho LLaDA-8B-Instruct trên GSM8K test. 20 câu dev cho khoảng tin cậy rộng (± khoảng 20 điểm), **chỉ dùng để kiểm tra model chạy đúng, không dùng để so sánh với bài báo**.
+
+### 4.2. Gen 128 so với gen 256 trên cùng 20 câu
+
+| | gen 256 đúng | gen 256 sai |
+|---|---|---|
+| **gen 128 đúng** | 12 | 2 (dev 4880, 5493) |
+| **gen 128 sai** | 5 (dev 665, 702, 3272, 6274, 6404) | 1 (dev 957) |
+
+- Gen 256 đúng nhiều hơn 3 câu, nhưng chỉ có 7 cặp lệch. Kiểm định dấu chính xác hai phía cho p ≈ 0,45, nên **chưa đủ để kết luận** gen 128 kém hơn.
+- Dấu hiệu gen 128 bị thiếu chỗ: "token sinh hiệu dụng" là vị trí của token dừng đầu tiên. Ở gen 128 có **18/20** lời giải dừng ở vị trí ≥ 126, tức dùng hết ngân sách; ở gen 256 là 13/20. Ví dụ một câu gen 128 sai còn gen 256 đúng, dev 3272: lời giải gen 128 tính "tiết kiệm 75 − 1 = 74 gallon/ngày", trong khi đúng phải là 75 − 15 (15 lần xả × 1 gallon).
+
+### 4.3. Lỗi định dạng (xem trực tiếp file lời giải)
+
+"Lỗi định dạng" = model đã dừng (có token kết thúc) nhưng không có `</answer>`. Không câu nào bị cắt giữa chừng và không còn token mask sót lại.
+
+| Dạng lỗi | gen 128 (8 câu) | gen 256 (3 câu) |
+|---|---|---|
+| Không có thẻ `<answer>`; viết `\boxed{…}` ngay sau `</reasoning>` | 4 (1503, 3272, 5358, 5769) | 1 (641, thiếu cả `</reasoning>`) |
+| Mở `<answer>` nhưng không đóng | 3 (702, 3365, 5493) | 2 (5203; 7283 thiếu cả `</reasoning>`) |
+| Thẻ hỏng (`<>answer>`) | 1 (665) | 0 |
+
+- Lỗi định dạng **không làm sai điểm**: parser của d1 lấy số trong `\boxed{}`. 5/8 câu lỗi ở gen 128 và 3/3 câu lỗi ở gen 256 vẫn đúng.
+- Một câu gen 256 (dev 6404) đóng thẻ đầy đủ nhưng không có `\boxed{}` (`<answer>10</answer>`); parser vẫn lấy được 10.
+- **Hệ quả cho huấn luyện:** các hàm thưởng định dạng XML của d1 (strict/soft format) sẽ chấm thấp các lời giải này. Ở gen 128, 40% lời giải mất điểm định dạng dù đáp án đúng. Đây là lý do thêm để không giảm độ dài sinh khi huấn luyện nếu giữ các hàm thưởng định dạng.
 
 ---
 
@@ -132,19 +170,19 @@ Ghi chú:
 
 | Hạng mục | Khả thi? | Căn cứ |
 |---|---|---|
-| Load + sinh với LLaDA-8B trên 1 T4 (4-bit NF4, fp16) | **Có** | E2a, E3: ≤ 6,2 GB VRAM, không NaN |
+| Load + sinh với LLaDA-8B trên 1 T4 (4-bit NF4, fp16) | **Có** | E2a, E3: ≤ 6,3 GB VRAM (max allocated), không NaN |
 | Dùng nguyên môi trường `env.yml` của d1 | **Không** | Mục 2 #1; phải dùng bitsandbytes 0.50.2 |
 | bf16 như d1 | **Không** trên T4 → phải dùng fp16, sửa `diffu_grpo_train.py` dòng 82, 89 | E1; 03 mục 2.2 |
 | LoRA r = 32 theo d1 | **Có** về bộ nhớ tham số (41,9 triệu tham số, +0,2 GB) | E2b |
 | Full fine-tune 8B | **Không** | 03 mục 5.2 (> 140 GB) |
-| Đánh giá toàn bộ GSM8K test, gen 256 | **Rất tốn**: ≈ 26,8 giờ GPU, gần hết 30 giờ/tuần của 1 tài khoản | E3 |
-| Đánh giá toàn bộ GSM8K test, gen 128 | Tốn: ≈ 10,8 giờ GPU | E3 |
+| Đánh giá toàn bộ GSM8K test, gen 256 | **Rất tốn**: ≈ 27,3 giờ GPU, gần hết 30 giờ/tuần của 1 tài khoản | E3 |
+| Đánh giá toàn bộ GSM8K test, gen 128 | Tốn: ≈ 11,1 giờ GPU; có dấu hiệu giảm chất lượng (mục 4.2) | E3 |
 | Huấn luyện diffu-GRPO / PKL | **Chưa kết luận** – cần E4 (bước cập nhật thật, VRAM pha log-prob, GradScaler fp16) | — |
 | Dùng GPU thứ hai của Kaggle | Không, nếu không sửa code (trainer d1 chạy 1 tiến trình). Có thể dùng để **chạy đánh giá song song** (2 tiến trình, mỗi GPU một nửa tập test) – chưa thử | — |
 
 **Hệ quả cho thiết kế (đề xuất cho Master Design):**
-1. **Đánh giá:** không đủ quota để đánh giá toàn bộ test nhiều lần ở gen 256. Đề xuất: đánh giá trên **tập test con cố định** (ví dụ 200–300 câu, seed cố định, công bố ID) kèm khoảng tin cậy bootstrap, hoặc dùng gen 128. Mỗi 100 câu ở gen 256 tốn ≈ 2 giờ GPU.
-2. **Huấn luyện:** chỉ riêng bước sinh G lời giải đã tốn khoảng G × 73 s/prompt ở gen 256, batch 1 (G = 6 → ≈ 7,3 phút/prompt, chưa tính log-prob và cập nhật) [Ước tính từ số đo E3]. Với 30 giờ/tuần, số prompt huấn luyện được chỉ ở mức **vài trăm**. Cần gen 128, G nhỏ, hoặc gộp nhiều lời giải vào 1 batch (chưa đo).
+1. **Đánh giá:** không đủ quota để đánh giá toàn bộ test nhiều lần ở gen 256. Đề xuất: đánh giá trên **tập test con cố định** (ví dụ 200–300 câu, seed cố định, công bố ID) kèm khoảng tin cậy bootstrap, **giữ gen 256** như d1. Mỗi 100 câu ở gen 256 tốn ≈ 2,1 giờ GPU. Gen 128 chỉ nên dùng cho kiểm tra nhanh, không dùng cho số liệu báo cáo, vì 18/20 lời giải chạm trần độ dài (mục 4.2).
+2. **Huấn luyện:** chỉ riêng bước sinh G lời giải đã tốn khoảng G × 74 s/prompt ở gen 256, batch 1 (G = 6 → ≈ 7,4 phút/prompt, chưa tính log-prob và cập nhật) [Ước tính từ số đo E3]. Với 30 giờ/tuần, số prompt huấn luyện được chỉ ở mức **vài trăm**. Các hướng giảm chi phí: G nhỏ, gộp nhiều lời giải vào 1 batch (chưa đo), hoặc gen 128 (rẻ hơn 2,5 lần nhưng 40% lời giải mất điểm thưởng định dạng, mục 4.3).
 3. Ngân sách này ở vùng "FLOP rất thấp" của Hình 4 PADRE, nơi d1 tốt hơn PKL. Câu hỏi nghiên cứu "PKL vs diffu-GRPO ở ngân sách nhỏ" là phù hợp.
 
 ---
@@ -154,9 +192,11 @@ Ghi chú:
 | Mục | Giá trị |
 |---|---|
 | Quota 1 tài khoản | 30 giờ/tuần [Đo] |
-| Đã dùng trước lượt chạy chính | 2 giờ 13 phút (gồm các lượt lỗi ở mục 2) |
-| Lượt chạy chính (E1–E3 rút gọn, E2b) | ≈ 20 phút tính toán (23:38–23:58Z); E3 riêng 1.058 s |
-| Tổng quota đã dùng tới 11/12 | TODO: đọc trên trang quota (gồm cả thời gian phiên mở chờ) |
+| Đã dùng trước lượt rút gọn | 2 giờ 13 phút (gồm các lượt lỗi ở mục 2) |
+| Lượt rút gọn (10 câu) | ≈ 20 phút tính toán (23:38–23:58Z); E3 riêng 1.058 s |
+| Đã dùng trước lượt chính | 4 giờ 46 phút (ghi trong `CONFIG`; gồm thời gian phiên mở chờ và lượt chạy đêm bị mất) |
+| Lượt chính (20 câu) | ≈ 38 phút tính toán (00:53–01:30Z), chưa tính cài đặt; E2a 135 s, E3 2.123 s |
+| Tổng quota đã dùng sau lượt chính | TODO: đọc trên trang quota |
 | Số tài khoản GPU của nhóm | TODO: chờ nhóm trả lời |
 
 ---
@@ -165,9 +205,9 @@ Ghi chú:
 
 1. Notebook: `poc/notebooks/poc_gpu_llada.ipynb`, commit `1cf7b9c`. Chỉ sửa ô `CONFIG`.
 2. Kaggle: Accelerator **GPU T4 x2**, Internet **On**; tài khoản đã xác minh số điện thoại. Không cần token Hugging Face.
-3. Trong `CONFIG`: điền `team_repo_commit`, `kaggle_gpu_quota`; lượt trong báo cáo này dùng `n_dev = 10`, `max_seconds_per_config = 900`, `smoke_only = False`.
+3. Trong `CONFIG`: điền `team_repo_commit`, `kaggle_gpu_quota`; lượt chính dùng `n_dev = 20`, `max_seconds_per_config = 3600`, `smoke_only = False` (lượt rút gọn: `n_dev = 10`, `max_seconds_per_config = 900`). Thời gian chạy ≈ 40 phút.
 4. Run All; trong lúc chạy bấm "Continue editing" khi Kaggle hỏi.
-5. **Tải `/kaggle/working/poc_results.zip` trước khi Stop session.** Bản tóm tắt (`evidence/*.json`) commit vào `poc/evidence/`; bản đầy đủ đưa lên Drive `large_outputs/poc/`.
+5. **Tải `/kaggle/working/poc_results.zip` trước khi Stop session.** Nội dung gói của lượt chính (≈ 90 KB, gồm cả lời giải từng câu) commit vào `poc/evidence/run_20261211T0053Z/`.
 
 Thành phần cố định: seed 42; model revision `08b83a6`; d1 commit `faf85d6`; chỉ số câu dev ghi ở mục 4.
 
@@ -180,7 +220,7 @@ Thành phần cố định: seed 42; model revision `08b83a6`; d1 commit `faf85d
 | E4 – bước cập nhật thật (VRAM pha log-prob μ × G, GradScaler fp16, thời gian/bước) | Chưa viết patch d1 (bf16 → fp16); việc tiếp theo |
 | E5 – chi phí PKL-U / PKL k vị trí | Cần E4 |
 | E0 – tokenizer với chữ Hán, phân bố độ dài prompt toàn train, `vi_gsm8k` | Chưa chạy (việc CPU) |
-| E3 với 20 câu và file lời giải đầy đủ | Lượt rút gọn 10 câu; `poc_results.zip` bị mất, chỉ còn output notebook |
+| Gen 128 có thật sự kém gen 256 không | 20 câu chỉ cho 7 cặp lệch (p ≈ 0,45); cần tập lớn hơn |
 | Sinh theo batch > 1 có nhanh hơn không | Chưa đo (`gen_batch_size = 1`) |
 | Đánh giá song song trên 2 GPU | Chưa thử |
 | Giới hạn thời lượng phiên Kaggle (12 giờ) | Chưa kiểm trong tài liệu Kaggle |

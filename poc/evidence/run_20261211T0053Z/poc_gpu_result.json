@@ -1,0 +1,548 @@
+{
+  "run_id": "20261211T005306Z",
+  "started_utc": "2026-12-11T00:53:06Z",
+  "config": {
+    "notebook": "poc_gpu_llada.ipynb (E1-E3)",
+    "team_repo_commit": "1cf7b9c69be84c24b8d23d568c9fa7e7746a7a6a",
+    "kaggle_gpu_quota": "Kaggle GPU 30 h/week; 04:46 used on 2026-12-10 before this run",
+    "model_id": "GSAI-ML/LLaDA-8B-Instruct",
+    "model_revision": "08b83a6feb34df1a6011b80c3c00c7563e963b07",
+    "d1_repo": "https://github.com/dllm-reasoning/d1.git",
+    "d1_commit": "faf85d6dcea40477c722c467023c73b08a46cb82",
+    "d1_dir": "/kaggle/working/d1",
+    "out_dir": "/kaggle/working/poc",
+    "install_pins": true,
+    "pip_pins": [
+      "transformers==4.49.0",
+      "peft==0.15.1",
+      "bitsandbytes==0.45.3",
+      "accelerate==1.4.0"
+    ],
+    "compute_dtype": "auto",
+    "seed": 42,
+    "n_dev": 20,
+    "smoke_only": false,
+    "gen_batch_size": 1,
+    "gen_configs": [
+      {
+        "name": "g128_s64_b32",
+        "gen_length": 128,
+        "steps": 64,
+        "block_length": 32
+      },
+      {
+        "name": "g256_s128_b32",
+        "gen_length": 256,
+        "steps": 128,
+        "block_length": 32
+      }
+    ],
+    "max_seconds_per_config": 3600,
+    "lora_r": 32,
+    "lora_alpha": 64,
+    "lora_dropout": 0.05,
+    "lora_target_modules_d1": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "up_proj",
+      "down_proj",
+      "gate_proj"
+    ],
+    "lora_target_modules_candidate": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "attn_out",
+      "ff_proj",
+      "up_proj",
+      "ff_out"
+    ],
+    "lora_r_extrapolate": [
+      32,
+      128
+    ],
+    "mask_id": 126336,
+    "stop_token_ids": [
+      126081,
+      126348
+    ],
+    "gsm8k_test_size": 1319
+  },
+  "install": {
+    "pins": [
+      "transformers==4.49.0",
+      "peft==0.15.1",
+      "bitsandbytes==0.45.3",
+      "accelerate==1.4.0"
+    ],
+    "steps": [
+      {
+        "cmd": "/usr/bin/python3 -m pip install -q transformers==4.49.0 peft==0.15.1 bitsandbytes==0.45.3 accelerate==1.4.0",
+        "returncode": 0,
+        "stdout_tail": "",
+        "stderr_tail": "ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\ngradio-client 2.7.2 requires huggingface-hub<3.0,>=1.16.0, but you have huggingface-hub 0.36.2 which is incompatible.\ngradio 6.30.0 requires huggingface-hub<3.0,>=1.16.0, but you have huggingface-hub 0.36.2 which is incompatible.\ngradio 6.30.0 requires pillow<13.0,>=8.0, but you have pillow 13.0.0 which is incompatible.\ndiffusers 0.42.0 requires huggingface-hub<3.0,>=1.32.0, but you have huggingface-hub 0.36.2 which is incompatible.\n"
+      },
+      {
+        "cmd": "/usr/bin/python3 -c import torch, bitsandbytes, transformers, peft, accelerate, datasets\nimport bitsandbytes.functional as F\nprint('torch', torch.__version__, 'cuda', torch.version.cuda, 'bnb', bitsandbytes.__version__)\nassert torch.cuda.is_available(), 'no CUDA GPU'\nF.quantize_4bit(torch.randn(64, 64, device='cuda', dtype=torch.float16), quant_type='nf4')\nprint('bnb 4-bit quantization on GPU: OK')",
+        "returncode": 1,
+        "stdout_tail": "torch 2.11.0+cu130 cuda 13.0 bnb 0.45.3\n",
+        "stderr_tail": "Could not find the bitsandbytes CUDA binary at PosixPath('/usr/local/lib/python3.13/dist-packages/bitsandbytes/libbitsandbytes_cuda130.so')\nThe installed version of bitsandbytes was compiled without GPU support. 8-bit optimizers, 8-bit multiplication, and GPU quantization are unavailable.\nWARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1796950357.641328     143 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\nTraceback (most recent call last):\n  File \"<string>\", line 5, in <module>\n    F.quantize_4bit(torch.randn(64, 64, device='cuda', dtype=torch.float16), quant_type='nf4')\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/dist-packages/bitsandbytes/functional.py\", line 1237, in quantize_4bit\n    lib.cquantize_blockwise_fp16_nf4(*args)\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/dist-packages/bitsandbytes/cextension.py\", line 46, in __getattr__\n    return getattr(self._lib, item)\n  File \"/usr/lib/python3.13/ctypes/__init__.py\", line 414, in __getattr__\n    func = self.__getitem__(name)\n  File \"/usr/lib/python3.13/ctypes/__init__.py\", line 419, in __getitem__\n    func = self._FuncPtr((name_or_ordinal, self))\nAttributeError: /usr/local/lib/python3.13/dist-packages/bitsandbytes/libbitsandbytes_cpu.so: undefined symbol: cquantize_blockwise_fp16_nf4\n"
+      },
+      {
+        "cmd": "/usr/bin/python3 -m pip install -q -U --no-deps bitsandbytes",
+        "returncode": 0,
+        "stdout_tail": "",
+        "stderr_tail": ""
+      },
+      {
+        "cmd": "/usr/bin/python3 -c import torch, bitsandbytes, transformers, peft, accelerate, datasets\nimport bitsandbytes.functional as F\nprint('torch', torch.__version__, 'cuda', torch.version.cuda, 'bnb', bitsandbytes.__version__)\nassert torch.cuda.is_available(), 'no CUDA GPU'\nF.quantize_4bit(torch.randn(64, 64, device='cuda', dtype=torch.float16), quant_type='nf4')\nprint('bnb 4-bit quantization on GPU: OK')",
+        "returncode": 0,
+        "stdout_tail": "torch 2.11.0+cu130 cuda 13.0 bnb 0.50.2\nbnb 4-bit quantization on GPU: OK\n",
+        "stderr_tail": "WARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1796950381.110137     178 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\n"
+      }
+    ],
+    "fallback": "import/GPU-quantization check failed with pinned versions; upgrading bitsandbytes only (--no-deps)",
+    "import_ok": true
+  },
+  "E1_env": {
+    "status": "ok",
+    "utc": "2026-12-11T00:53:09Z",
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "torch_cuda": "13.0",
+    "packages": {
+      "transformers": "4.49.0",
+      "peft": "0.15.1",
+      "bitsandbytes": "0.50.2",
+      "accelerate": "1.4.0",
+      "datasets": "4.8.5",
+      "trl": null,
+      "numpy": "2.1.3"
+    },
+    "gpus": [
+      {
+        "index": 0,
+        "name": "Tesla T4",
+        "total_gb": 15.64,
+        "capability": "7.5"
+      },
+      {
+        "index": 1,
+        "name": "Tesla T4",
+        "total_gb": 15.64,
+        "capability": "7.5"
+      }
+    ],
+    "native_bf16_gpu0": false,
+    "is_bf16_supported_incl_emulation": true,
+    "nvidia_smi": "0, Tesla T4, 15360 MiB, 107 MiB, 580.178.04\n1, Tesla T4, 15360 MiB, 3 MiB, 580.178.04",
+    "d1_head": "faf85d6dcea40477c722c467023c73b08a46cb82",
+    "kaggle_gpu_quota": "Kaggle GPU 30 h/week; 04:46 used on 2026-12-10 before this run",
+    "wall_seconds": 2.76
+  },
+  "E2a_load": {
+    "status": "ok",
+    "compute_dtype": "torch.float16",
+    "model_class": "LLaDAModelLM",
+    "download_seconds": 73.0,
+    "load_seconds": 55.8,
+    "mem_after_load": {
+      "allocated_gb": 5.673,
+      "reserved_gb": 5.96,
+      "max_allocated_gb": 5.782
+    },
+    "nvidia_smi_after_load": "0, Tesla T4, 15360 MiB, 5817 MiB, 580.178.04\n1, Tesla T4, 15360 MiB, 3 MiB, 580.178.04",
+    "n_linear_4bit": 224,
+    "linear_not_quantized": [
+      "model.transformer.ff_out"
+    ],
+    "embedding_params": 517996544,
+    "forward_signatures": {
+      "LLaDAModelLM": {
+        "params": [
+          "self",
+          "input_ids",
+          "inputs_embeds",
+          "attention_mask",
+          "attention_bias",
+          "past_key_values",
+          "labels",
+          "use_cache",
+          "output_attentions",
+          "output_hidden_states",
+          "return_dict",
+          "cache_position"
+        ],
+        "has_position_ids": false
+      },
+      "LLaDAModel": {
+        "params": [
+          "self",
+          "input_ids",
+          "input_embeddings",
+          "attention_mask",
+          "attention_bias",
+          "past_key_values",
+          "use_cache",
+          "last_logits_only",
+          "output_hidden_states"
+        ],
+        "has_position_ids": false
+      }
+    },
+    "probe_logits_shape": [
+      1,
+      13,
+      126464
+    ],
+    "probe_logits_dtype": "torch.float16",
+    "probe_logits_finite": true,
+    "tokenizer": {
+      "class": "PreTrainedTokenizerFast",
+      "mask_token": "<|mdm_mask|>",
+      "stop_tokens": [
+        "<|endoftext|>",
+        "<|eot_id|>"
+      ],
+      "eos_token": "<|endoftext|>",
+      "pad_token": "<|endoftext|>"
+    },
+    "wall_seconds": 135.14
+  },
+  "E3_generation_partial": {
+    "dev_source": "openai/gsm8k main train",
+    "dev_indices": [
+      641,
+      665,
+      702,
+      957,
+      1503,
+      3229,
+      3272,
+      3365,
+      3833,
+      3929,
+      4880,
+      5203,
+      5358,
+      5493,
+      5683,
+      5769,
+      5871,
+      6274,
+      6404,
+      7283
+    ],
+    "train_size": 7473,
+    "configs": {
+      "g128_s64_b32": {
+        "name": "g128_s64_b32",
+        "gen_length": 128,
+        "steps": 64,
+        "block_length": 32,
+        "batch_size": 1,
+        "n_done": 20,
+        "n_correct": 14,
+        "accuracy": 0.7,
+        "accuracy_wilson95": [
+          0.481,
+          0.8545
+        ],
+        "sec_per_q_mean": 30.18,
+        "sec_per_q_median": 30.53,
+        "sec_per_q_max": 31.89,
+        "est_gpu_hours_full_test": 11.06,
+        "truncated_rate": 0.0,
+        "format_fail_rate": 0.4,
+        "stopped_rate": 1.0,
+        "boxed_rate": 1.0,
+        "leftover_masks_total": 0,
+        "mean_effective_gen_tokens": 125.2,
+        "prompt_tokens_max": 210,
+        "logits_finite_after_generation": true,
+        "peak_mem": {
+          "allocated_gb": 5.686,
+          "reserved_gb": 7.028,
+          "max_allocated_gb": 6.116
+        }
+      },
+      "g256_s128_b32": {
+        "name": "g256_s128_b32",
+        "gen_length": 256,
+        "steps": 128,
+        "block_length": 32,
+        "batch_size": 1,
+        "n_done": 20,
+        "n_correct": 17,
+        "accuracy": 0.85,
+        "accuracy_wilson95": [
+          0.6396,
+          0.9476
+        ],
+        "sec_per_q_mean": 74.39,
+        "sec_per_q_median": 74.52,
+        "sec_per_q_max": 80.81,
+        "est_gpu_hours_full_test": 27.26,
+        "truncated_rate": 0.0,
+        "format_fail_rate": 0.15,
+        "stopped_rate": 1.0,
+        "boxed_rate": 0.95,
+        "leftover_masks_total": 0,
+        "mean_effective_gen_tokens": 223.2,
+        "prompt_tokens_max": 210,
+        "logits_finite_after_generation": true,
+        "peak_mem": {
+          "allocated_gb": 5.686,
+          "reserved_gb": 8.349,
+          "max_allocated_gb": 6.275
+        }
+      }
+    },
+    "smoke": {
+      "name": "g128_s64_b32",
+      "gen_length": 128,
+      "steps": 64,
+      "block_length": 32,
+      "batch_size": 1,
+      "n_done": 1,
+      "n_correct": 1,
+      "accuracy": 1.0,
+      "accuracy_wilson95": [
+        0.2065,
+        1.0
+      ],
+      "sec_per_q_mean": 27.19,
+      "sec_per_q_median": 27.19,
+      "sec_per_q_max": 27.19,
+      "est_gpu_hours_full_test": 9.96,
+      "truncated_rate": 0.0,
+      "format_fail_rate": 0.0,
+      "stopped_rate": 1.0,
+      "boxed_rate": 1.0,
+      "leftover_masks_total": 0,
+      "mean_effective_gen_tokens": 126.0,
+      "prompt_tokens_max": 158,
+      "logits_finite_after_generation": true,
+      "peak_mem": {
+        "allocated_gb": 5.686,
+        "reserved_gb": 6.386,
+        "max_allocated_gb": 6.048
+      }
+    }
+  },
+  "E3_generation": {
+    "status": "ok",
+    "dev_source": "openai/gsm8k main train",
+    "dev_indices": [
+      641,
+      665,
+      702,
+      957,
+      1503,
+      3229,
+      3272,
+      3365,
+      3833,
+      3929,
+      4880,
+      5203,
+      5358,
+      5493,
+      5683,
+      5769,
+      5871,
+      6274,
+      6404,
+      7283
+    ],
+    "train_size": 7473,
+    "configs": {
+      "g128_s64_b32": {
+        "name": "g128_s64_b32",
+        "gen_length": 128,
+        "steps": 64,
+        "block_length": 32,
+        "batch_size": 1,
+        "n_done": 20,
+        "n_correct": 14,
+        "accuracy": 0.7,
+        "accuracy_wilson95": [
+          0.481,
+          0.8545
+        ],
+        "sec_per_q_mean": 30.18,
+        "sec_per_q_median": 30.53,
+        "sec_per_q_max": 31.89,
+        "est_gpu_hours_full_test": 11.06,
+        "truncated_rate": 0.0,
+        "format_fail_rate": 0.4,
+        "stopped_rate": 1.0,
+        "boxed_rate": 1.0,
+        "leftover_masks_total": 0,
+        "mean_effective_gen_tokens": 125.2,
+        "prompt_tokens_max": 210,
+        "logits_finite_after_generation": true,
+        "peak_mem": {
+          "allocated_gb": 5.686,
+          "reserved_gb": 7.028,
+          "max_allocated_gb": 6.116
+        }
+      },
+      "g256_s128_b32": {
+        "name": "g256_s128_b32",
+        "gen_length": 256,
+        "steps": 128,
+        "block_length": 32,
+        "batch_size": 1,
+        "n_done": 20,
+        "n_correct": 17,
+        "accuracy": 0.85,
+        "accuracy_wilson95": [
+          0.6396,
+          0.9476
+        ],
+        "sec_per_q_mean": 74.39,
+        "sec_per_q_median": 74.52,
+        "sec_per_q_max": 80.81,
+        "est_gpu_hours_full_test": 27.26,
+        "truncated_rate": 0.0,
+        "format_fail_rate": 0.15,
+        "stopped_rate": 1.0,
+        "boxed_rate": 0.95,
+        "leftover_masks_total": 0,
+        "mean_effective_gen_tokens": 223.2,
+        "prompt_tokens_max": 210,
+        "logits_finite_after_generation": true,
+        "peak_mem": {
+          "allocated_gb": 5.686,
+          "reserved_gb": 8.349,
+          "max_allocated_gb": 6.275
+        }
+      }
+    },
+    "smoke": {
+      "name": "g128_s64_b32",
+      "gen_length": 128,
+      "steps": 64,
+      "block_length": 32,
+      "batch_size": 1,
+      "n_done": 1,
+      "n_correct": 1,
+      "accuracy": 1.0,
+      "accuracy_wilson95": [
+        0.2065,
+        1.0
+      ],
+      "sec_per_q_mean": 27.19,
+      "sec_per_q_median": 27.19,
+      "sec_per_q_max": 27.19,
+      "est_gpu_hours_full_test": 9.96,
+      "truncated_rate": 0.0,
+      "format_fail_rate": 0.0,
+      "stopped_rate": 1.0,
+      "boxed_rate": 1.0,
+      "leftover_masks_total": 0,
+      "mean_effective_gen_tokens": 126.0,
+      "prompt_tokens_max": 158,
+      "logits_finite_after_generation": true,
+      "peak_mem": {
+        "allocated_gb": 5.686,
+        "reserved_gb": 6.386,
+        "max_allocated_gb": 6.048
+      }
+    },
+    "wall_seconds": 2123.16
+  },
+  "E2b_lora": {
+    "status": "ok",
+    "lora_r": 32,
+    "print_trainable_parameters": "trainable params: 41,943,040 || all params: 8,057,524,224 || trainable%: 0.5205",
+    "trainable_params": 41943040,
+    "trainable_dtype": "torch.float32",
+    "attached_module_suffixes": [
+      "k_proj",
+      "q_proj",
+      "up_proj",
+      "v_proj"
+    ],
+    "d1_targets_not_found": [
+      "o_proj",
+      "down_proj",
+      "gate_proj"
+    ],
+    "analytic_counts": {
+      "d1_targets": [
+        {
+          "r": 32,
+          "total": 41943040,
+          "per_suffix": {
+            "q_proj": 8388608,
+            "k_proj": 8388608,
+            "v_proj": 8388608,
+            "up_proj": 16777216
+          },
+          "n_modules": 128,
+          "matched_outside_blocks": []
+        },
+        {
+          "r": 128,
+          "total": 167772160,
+          "per_suffix": {
+            "q_proj": 33554432,
+            "k_proj": 33554432,
+            "v_proj": 33554432,
+            "up_proj": 67108864
+          },
+          "n_modules": 128,
+          "matched_outside_blocks": []
+        }
+      ],
+      "candidate_targets": [
+        {
+          "r": 32,
+          "total": 88064000,
+          "per_suffix": {
+            "attn_out": 8388608,
+            "ff_out": 20955136,
+            "q_proj": 8388608,
+            "k_proj": 8388608,
+            "v_proj": 8388608,
+            "ff_proj": 16777216,
+            "up_proj": 16777216
+          },
+          "n_modules": 225,
+          "matched_outside_blocks": [
+            "model.transformer.ff_out"
+          ]
+        },
+        {
+          "r": 128,
+          "total": 352256000,
+          "per_suffix": {
+            "attn_out": 33554432,
+            "ff_out": 83820544,
+            "q_proj": 33554432,
+            "k_proj": 33554432,
+            "v_proj": 33554432,
+            "ff_proj": 67108864,
+            "up_proj": 67108864
+          },
+          "n_modules": 225,
+          "matched_outside_blocks": [
+            "model.transformer.ff_out"
+          ]
+        }
+      ]
+    },
+    "mem_after_lora": {
+      "allocated_gb": 5.871,
+      "reserved_gb": 8.452,
+      "max_allocated_gb": 5.871
+    },
+    "wall_seconds": 0.61
+  },
+  "finished_utc": "2026-12-11T01:30:48Z"
+}
