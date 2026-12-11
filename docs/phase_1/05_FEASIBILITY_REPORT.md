@@ -196,7 +196,8 @@ Ghi chú:
 | Lượt rút gọn (10 câu) | ≈ 20 phút tính toán (23:38–23:58Z); E3 riêng 1.058 s |
 | Đã dùng trước lượt chính | 4 giờ 46 phút (ghi trong `CONFIG`; gồm thời gian phiên mở chờ và lượt chạy đêm bị mất) |
 | Lượt chính (20 câu) | ≈ 38 phút tính toán (00:53–01:30Z), chưa tính cài đặt; E2a 135 s, E3 2.123 s |
-| Tổng quota đã dùng sau lượt chính | TODO: đọc trên trang quota |
+| Tổng quota đã dùng sau lượt chính | **5 giờ 51 phút** (trang quota, 11/12/2026); còn ≈ 24 giờ trong tuần |
+| Quota tính cho lượt chính | ≈ 1 giờ 05 phút (4:46 → 5:51), so với ≈ 38 phút tính toán: phần chênh (≈ 70%) là thời gian cài đặt và phiên mở chờ tải kết quả. Khi lập ngân sách cần tính cả phần này, không chỉ thời gian tính toán |
 | Số tài khoản GPU của nhóm | TODO: chờ nhóm trả lời |
 
 ---
