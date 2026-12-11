@@ -1,6 +1,6 @@
 # 03 – Technical Survey (GĐ1)
 
-Người viết: Thi. Cập nhật: 10/12/2026. Trạng thái: bản nháp, số đo thật nằm ở [05_FEASIBILITY_REPORT.md](05_FEASIBILITY_REPORT.md).
+Người viết: Thi. Cập nhật: 11/12/2026. Số đo thật (E1–E3) nằm ở [05_FEASIBILITY_REPORT.md](05_FEASIBILITY_REPORT.md).
 
 Mục đích: tổng hợp những gì cần biết về bài báo PADRE, code d1, model LLaDA, phần cứng và dữ liệu để nhóm chốt phương án trong Master Design.
 
@@ -224,9 +224,9 @@ Có hai cách dùng dữ liệu giữa kỳ để lấy điểm cộng (thí ngh
 
 | Mục | Cách xác minh | Trạng thái |
 |---|---|---|
-| VRAM sau khi load 8B 4-bit, lớp nào không bị lượng tử hóa | E2 | Đang chạy trên Kaggle |
-| Số tham số LoRA thật và module được gắn | E2 (`print_trainable_parameters`) | Đang chạy |
-| Giây/câu khi sinh, tỉ lệ bị cắt, NaN với fp16 | E3 | Đang chạy |
+| VRAM sau khi load 8B 4-bit, lớp nào không bị lượng tử hóa | E2 | **Đã đo** (05 mục 3): 5,67 GB; `ff_out` đầu ra giữ 16-bit |
+| Số tham số LoRA thật và module được gắn | E2 (`print_trainable_parameters`) | **Đã đo** (05 mục 3.2): 41.943.040 (r = 32), chỉ q, k, v, up |
+| Giây/câu khi sinh, tỉ lệ bị cắt, NaN với fp16 | E3 | **Đã đo** (05 mục 4): 29,6 s (gen 128), 73,0 s (gen 256), không NaN |
 | Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (cần patch d1) | Chưa làm |
 | Chi phí PKL-U / PKL k vị trí | E5 | Chưa làm |
 | Model nhỏ dự phòng | E6 | Chưa làm |
