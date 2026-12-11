@@ -65,7 +65,7 @@ Mục đích: tổng hợp những gì cần biết về bài báo PADRE, code d
 | 8 | Phiên bản thư viện | `env.yml` | Kaggle hiện tại (Python 3.13, torch 2.11 + CUDA 13.0) lệch xa; bitsandbytes 0.45.3 không chạy được trên GPU, phải dùng 0.50.2 [Đo, xem 05 mục 2] |
 | 9 | `eval/generate.py` gọi `dist.get_rank()` | `eval/generate.py` | Chạy 1 tiến trình phải thay `dist` bằng stub (notebook PoC đã làm) |
 | 10 | **Seed dạng tensor** | `forward_process` dòng 243: `set_seed(seed)` với `seed` là tensor 0 chiều (`mask_seeds` tạo ở dòng 456) | `accelerate.set_seed` gọi `random.seed(seed)`; Python ≥ 3.11 chỉ nhận None, int, float, str, bytes nên báo `TypeError` (đã thử trên Python 3.11). d1 viết cho Python 3.10, còn Kaggle dùng 3.13, nên trainer sẽ hỏng ở pha log-prob đầu tiên. Sửa: `set_seed(int(seed))`, không đổi cách che vì `torch.manual_seed` vốn đã đổi tensor sang int |
-| 11 | **Thưởng đúng đáp án GSM8K so khớp chuỗi** | `reward_func.py`: `correctness_reward_func` so `extract_xml_answer(r) == answer` | Phần trong `<answer>` phải đúng nguyên chuỗi số (ví dụ `72`). Nếu model viết `\boxed{72}` như ở E3 thì thưởng đúng = 0. Prompt huấn luyện của d1 không yêu cầu `\boxed{}` nên tần suất chưa rõ; E4 ghi lại thưởng từng hàm để kiểm |
+| 11 | **Thưởng đúng đáp án GSM8K so khớp chuỗi** | `reward_func.py`: `correctness_reward_func` so `extract_xml_answer(r) == answer` | Phần trong `<answer>` phải đúng nguyên chuỗi số (ví dụ `72`). Nếu model viết `\boxed{72}` như ở E3 thì thưởng đúng = 0. Prompt huấn luyện của d1 không yêu cầu `\boxed{}` nên tần suất chưa rõ. E4 (2 lượt, 11 nhóm có log): thưởng đúng > 0 ở 5 nhóm, nên so khớp vẫn ăn được; `strict_format` = 0 ở cả 11 nhóm |
 
 Các sửa #1, #3 và #10 nằm trong `poc/patches/d1_kaggle_t4.patch`: dtype lấy theo cờ `--fp16`; tùy chọn `logps_chunk_size` chia nhỏ lượt forward ở pha log-prob (mặc định giữ nguyên hành vi gốc); `int(seed)`. Patch áp sạch trên d1 `faf85d6` (`git apply --check`).
 
@@ -143,6 +143,8 @@ Mỗi tham số học được tốn khoảng 16 byte (trọng số fp32 + gradi
 \* Embedding và lớp đầu ra (2 × 126.464 × 4096 ≈ 1 tỉ tham số), nếu giữ 16-bit, tốn ~2,1 GB. Lớp đầu ra của LLaDA tên `ff_out` chứ không phải `lm_head`, nên chưa rõ bitsandbytes có lượng tử hóa nó không. E2 đo điều này (`linear_not_quantized`).
 
 Kết luận: chỉ LoRA + 4-bit là khả thi. Phần còn lại của 16 GB dành cho activation và logits (mỗi chuỗi 456 token: logits ≈ 115 MB ở fp16), và chính phần này quyết định G, μ tối đa.
+
+Số đo E4 (05 §4b): đỉnh bộ nhớ nằm ở pha sinh (khi sinh cả G lời giải một lúc) và pha forward có gradient, không phải pha log-prob không gradient. Sinh từng lời giải một: đỉnh 9,59 GiB (G2 gen 128 r32) đến 12,89 GiB (G4 gen 128 r32); G6 hết bộ nhớ ở forward có gradient (13,98 GiB đã cấp phát).
 
 ---
 
@@ -267,7 +269,7 @@ Hệ quả: nếu dùng `vi_gsm8k` phải (1) tăng `max_prompt_length` lên kho
 | VRAM sau khi load 8B 4-bit, lớp nào không bị lượng tử hóa | E2 | **Đã đo** (05 mục 3): 5,67 GB; `ff_out` đầu ra giữ 16-bit |
 | Số tham số LoRA thật và module được gắn | E2 (`print_trainable_parameters`) | **Đã đo** (05 mục 3.2): 41.943.040 (r = 32), chỉ q, k, v, up |
 | Giây/câu khi sinh, tỉ lệ bị cắt, NaN với fp16 | E3 | **Đã đo** (05 mục 4, 20 câu dev): 30,2 s (gen 128), 74,4 s (gen 256), không bị cắt, không NaN |
-| Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (`poc/notebooks/poc_gpu_e4.ipynb` + patch d1) | Notebook và patch đã xong, chờ chạy trên Kaggle |
+| Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (`poc/notebooks/poc_gpu_e4.ipynb` + patch d1) | Đã đo (2 lượt, xem 05 §4b): sinh từng lời giải một thì G2 gen 128/256 (r 32, 128) và G4 gen 128 chạy được, có cập nhật thật; G6 hết bộ nhớ ở pha forward huấn luyện |
 | Chi phí PKL-U / PKL k vị trí | E5 | Chưa làm |
 | Model nhỏ dự phòng | E6 | Chưa làm |
 | Độ phủ tokenizer với chữ Hán, độ dài prompt | E0 | **Đã đo** (mục 8.1): 77,1% lượt chữ Hán là 1 token; 0,15% prompt GSM8K và 40,6% prompt `vi_gsm8k` vượt 200 token |

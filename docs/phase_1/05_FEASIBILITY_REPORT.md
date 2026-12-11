@@ -1,6 +1,6 @@
 # 05 – Feasibility Report (GĐ1)
 
-Người viết: Thi. Cập nhật: 11/12/2026. Trạng thái: E0 (CPU), E1, E2, E3 (20 câu dev), E4 lượt 1 đã chạy; E4 lượt 2 chờ chạy; E5, E6 chưa làm.
+Người viết: Thi. Cập nhật: 11/12/2026. Trạng thái: E0 (CPU), E1, E2, E3 (20 câu dev), E4 (2 lượt) đã chạy; E5, E6 chưa làm.
 
 Câu hỏi của báo cáo: **với GPU miễn phí của nhóm, có chạy nổi LLaDA-8B + diffu-GRPO/PKL không, và ở cấu hình nào?**
 
@@ -25,7 +25,7 @@ Mọi số trong báo cáo lấy từ **lượt chính**, trừ chỗ ghi rõ "l
 | E1 | Môi trường Kaggle | **Xong** | 2× T4 15,6 GB, không có bf16 gốc; Python 3.13, torch 2.11 + CUDA 13.0 |
 | E2 | Load 8B 4-bit NF4; gắn LoRA đúng cấu hình d1 | **Xong** | VRAM sau load **5,67 GB**; LoRA d1 r = 32 chỉ gắn vào **q, k, v, up** → **41.943.040** tham số |
 | E3 | Sinh lời giải GSM8K (20 câu dev) | **Xong** | **30,2 s/câu** (gen 128, đúng 14/20) và **74,4 s/câu** (gen 256, cấu hình d1, đúng 17/20); không NaN; VRAM đỉnh ≤ 6,28 GB |
-| E4 | Vài bước cập nhật thật bằng trainer d1 | **Lượt 1 xong**; lượt 2 chờ chạy | **G = 2, gen 128, r = 32 cập nhật thật được** trên 1 T4 (VRAM đỉnh 13,3 GiB, ≈ 47 s / prompt cho 2 lần cập nhật). G = 4 và r = 128 bị OOM ở **pha sinh**. Cần patch d1 (fp16, lỗi seed trên Python ≥ 3.11) |
+| E4 | Vài bước cập nhật thật bằng trainer d1 | **Xong** (2 lượt) | **Huấn luyện được trên 1 T4** khi sinh từng lời giải: G ≤ 4 ở gen 128 hoặc G = 2 ở gen 256, VRAM đỉnh ≤ 12,9 GiB, không NaN. **G = 6 (d1) bị OOM.** Cần patch d1 (fp16, lỗi seed trên Python ≥ 3.11) |
 | E5 | Chi phí PKL-U / PKL k vị trí | Chưa làm | Chờ E4 |
 | E6 | Model nhỏ dự phòng | Không cần ở bước này | 8B load và sinh được |
 
@@ -203,7 +203,31 @@ Toàn bộ lưới mất 325 giây.
 
 **Nút thắt bộ nhớ là pha sinh, không phải pha log-prob như ước tính trong 03.** Sinh 2 lời giải một lượt làm VRAM tăng từ 5,47 lên 13,31 GiB (+7,8 GiB). Để so sánh, E3 sinh 1 lời giải (hàm sinh của bước đánh giá d1, temperature 0) chỉ dùng tối đa 6,12 GB. Giả thuyết, chưa kiểm chứng: hàm sinh của trainer lấy mẫu với temperature 0,9, nên mỗi bước khử nhiễu tạo nhiều tensor cỡ toàn bộ chuỗi × 126.464 từ vựng (nhiễu Gumbel, softmax).
 
-**Lượt 2 (đã chuẩn bị, commit `4c36d8f`, chưa chạy):** sinh từng lời giải một (`generation_batch_size = 1`, tùy chọn có sẵn của d1, không đổi thuật toán), thử G2 r128, G2 gen 256, G4, G6 gen 128 và G6 μ4 gen 256. Kết quả: TODO.
+### Lượt 2: sinh từng lời giải một
+
+**Nguồn:** cùng notebook, commit `4c36d8f`, Save Version lúc 2026-12-11T03:16–03:36Z; lưới mất 1.065 s. Bằng chứng: [`poc/evidence/e4_run_20261211T0316Z/`](../../poc/evidence/e4_run_20261211T0316Z/).
+
+Khác lượt 1 đúng một tham số: `generation_batch_size = 1`. Đây là tùy chọn có sẵn của d1, sinh G lời giải lần lượt thay vì cùng lúc, không đổi thuật toán.
+
+| Cấu hình (G / μ / gen / r) | Kết quả | VRAM đỉnh (GiB) | Thời gian bước có sinh / không sinh | Giây / lời giải | Bước cập nhật thật |
+|---|---|---|---|---|---|
+| 2 / 2 / 128 / 32 | OK | 9,59 | 47,9–49,7 s / 1,1 s | 22,7 | 1, 2, 3 |
+| 2 / 2 / 128 / **128** | OK | 11,23 | 49,8 s / 1,2 s | 23,1 | 1, 2, 3 |
+| 2 / 2 / **256** / 32 | OK | 12,06 | 130,6–132,9 s / 1,8 s | 63,2 | 1, 2, 3 |
+| **4** / 2 / 128 / 32 | OK | 12,89 | 101,0–104,7 s / 2,0–2,2 s | 24,1 | 2, 3 (bước 0 bị GradScaler bỏ qua) |
+| **6** / 2 / 128 / 32 | OOM ở **forward có gradient** của bước 0, sau khi đã sinh xong 6 lời giải | lúc OOM đã dùng 13,98 | — | 24,4 | — |
+| 6 / 4 / 256 / 32 | Không chạy (dừng ở OOM đầu tiên) | — | — | — | — |
+
+- Sinh từng lời giải: pha sinh chỉ còn đỉnh 9,46 GiB, so với 13,31 GiB khi sinh 2 lời giải cùng lúc. Thời gian sinh 2 lời giải tăng từ 40–42 s lên khoảng 45 s (2 × 22,7 s). **Sinh gộp chỉ nhanh hơn khoảng 10% mà tốn thêm khoảng 3,9 GiB.**
+- Khi đã sinh từng lời giải, giới hạn chuyển sang **pha huấn luyện** (forward có gradient + backward): VRAM đỉnh 9,6 GiB với G = 2 và 12,9 GiB với G = 4 ở gen 128, tức khoảng +1,65 GiB mỗi lời giải. Ngoại suy tuyến tính từ 2 điểm này, G = 6 cần khoảng 16,2 GiB, vượt 14,56 GiB, khớp với lần OOM đo được [Ước tính].
+- Không có NaN ở loss, log-prob hay grad_norm, trừ bước bị GradScaler bỏ qua. Ở 3/4 cấu hình G = 2, GradScaler không bỏ qua bước nào.
+- Thưởng (lượt 1 và 2): thưởng đúng đáp án khác 0 ở một số nhóm (ví dụ G = 4 nhóm đầu: 3/4 lời giải đúng), `int_reward` khác 0. Như vậy model có lúc ghi số trần trong `<answer>`, nên lỗi `\boxed{}` ở 03 mục 2.2 #11 không làm thưởng đúng đáp án luôn bằng 0. **Thưởng định dạng chặt (`strict_format`) bằng 0 ở mọi nhóm đã ghi.**
+
+**Kết luận E4:** trên 1 T4 với trainer d1 + patch, sinh từng lời giải, LoRA r = 32:
+- G ≤ 4 ở gen 128, hoặc G = 2 ở gen 256;
+- r = 128 chạy được ở G = 2 gen 128.
+
+Cấu hình gốc của d1 (G 6, gen 256, r 128) **không chạy được** nếu không giảm thêm bộ nhớ của pha huấn luyện, ví dụ bằng gradient checkpointing (chưa thử).
 
 ---
 
@@ -218,9 +242,10 @@ Toàn bộ lưới mất 325 giây.
 | Full fine-tune 8B | **Không** | 03 mục 5.2 (> 140 GB) |
 | Đánh giá toàn bộ GSM8K test, gen 256 | **Rất tốn**: ≈ 27,3 giờ GPU, gần hết 30 giờ/tuần của 1 tài khoản | E3 |
 | Đánh giá toàn bộ GSM8K test, gen 128 | Tốn: ≈ 11,1 giờ GPU; có dấu hiệu giảm chất lượng (mục 4.2) | E3 |
-| Huấn luyện diffu-GRPO bằng trainer d1, G = 2, gen 128, LoRA r = 32 | **Có**: cập nhật thật, không NaN, VRAM đỉnh 13,3 / 14,56 GiB | E4 mục 4b |
-| Trainer d1 với G ≥ 4 hoặc r = 128 (sinh cả nhóm một lượt như d1) | **Không**: OOM ở pha sinh | E4 mục 4b |
-| Cấu hình gốc của d1 (G 6, μ 12, gen 256, r 128) trên 1 T4 | **Chưa kết luận**, khả năng thấp: cấu hình nhỏ hơn nhiều đã OOM; lượt 2 thử sinh từng lời giải | E4 |
+| Huấn luyện diffu-GRPO bằng trainer d1 + patch, sinh từng lời giải (`generation_batch_size = 1`) | **Có** với G ≤ 4 (gen 128) hoặc G = 2 (gen 256); r = 128 chạy được ở G = 2 gen 128. Cập nhật thật, không NaN, VRAM đỉnh ≤ 12,9 / 14,56 GiB | E4 mục 4b |
+| Như trên nhưng sinh cả nhóm một lượt (`generation_batch_size = G`, mặc định của d1) | Chỉ G = 2, r = 32 (13,3 GiB) | E4 lượt 1 |
+| G = 6 (d1) trên 1 T4 | **Không**: OOM ở forward có gradient ngay cả khi sinh từng lời giải | E4 lượt 2 |
+| Cấu hình gốc của d1 (G 6, μ 12, gen 256, r 128) trên 1 T4 | **Không**, trừ khi giảm thêm bộ nhớ pha huấn luyện (gradient checkpointing, chưa thử) | E4 |
 | PKL | **Chưa kết luận** – cần E5 | — |
 | Chạy trainer d1 trên Python 3.13 (Kaggle) | **Chỉ khi có patch**: `set_seed` nhận tensor bị Python ≥ 3.11 từ chối | Đọc code + thử trên Python 3.11 (03 mục 2.2 #10) |
 | `max_prompt_length = 200` với GSM8K tiếng Anh | **Có**: 0,15% prompt bị cắt | E0 |
@@ -230,7 +255,11 @@ Toàn bộ lưới mất 325 giây.
 
 **Hệ quả cho thiết kế (đề xuất cho Master Design):**
 1. **Đánh giá:** không đủ quota để đánh giá toàn bộ test nhiều lần ở gen 256. Đề xuất: đánh giá trên **tập test con cố định** (ví dụ 200–300 câu, seed cố định, công bố ID) kèm khoảng tin cậy bootstrap, **giữ gen 256** như d1. Mỗi 100 câu ở gen 256 tốn ≈ 2,1 giờ GPU. Gen 128 chỉ nên dùng cho kiểm tra nhanh, không dùng cho số liệu báo cáo, vì 18/20 lời giải chạm trần độ dài (mục 4.2).
-2. **Huấn luyện:** chỉ riêng bước sinh G lời giải đã tốn khoảng G × 74 s/prompt ở gen 256, batch 1 (G = 6 → ≈ 7,4 phút/prompt, chưa tính log-prob và cập nhật) [Ước tính từ số đo E3]. Với 30 giờ/tuần, số prompt huấn luyện được chỉ ở mức **vài trăm**. Các hướng giảm chi phí: G nhỏ, gộp nhiều lời giải vào 1 batch (chưa đo), hoặc gen 128 (rẻ hơn 2,5 lần nhưng 40% lời giải mất điểm thưởng định dạng, mục 4.3).
+2. **Huấn luyện:** cấu hình khả thi trên 1 T4 là trainer d1 + patch, `generation_batch_size = 1`, LoRA r = 32 (hoặc 128 nếu G = 2), và **G = 4 gen 128** hoặc **G = 2 gen 256**. Không dùng được G = 6 như bài báo.
+   - Thời gian đo được với μ = 2: G4 gen 128 ≈ 103–107 s/prompt; G2 gen 256 ≈ 132–135 s/prompt; G2 gen 128 ≈ 49–51 s/prompt (mỗi prompt gồm 1 bước có sinh + 1 bước dùng lại). Pha sinh chiếm 90–95% thời gian.
+   - Với 30 giờ/tuần chỉ tính thời gian chạy, G4 gen 128 μ 2 xử lý được khoảng 1.000 prompt [Ước tính: 108.000 s / 105 s]. Thực tế ít hơn vì quota còn tính cả thời gian cài đặt và chờ (mục 6).
+   - Bước dùng lại lời giải chỉ tốn 1–2 s, nên μ lớn hơn (d1 dùng 12) cho nhiều lần cập nhật hơn trên mỗi lần sinh. Bộ nhớ pha log-prob với μ × G chuỗi chưa đo; patch đã có `logps_chunk_size` để chia nhỏ nếu cần.
+   - Gen 128 rẻ hơn khoảng 2,6 lần so với gen 256 ở G = 2, nhưng 18/20 lời giải chạm trần độ dài và 40% mất điểm thưởng định dạng (mục 4.2–4.3).
 3. Ngân sách này ở vùng "FLOP rất thấp" của Hình 4 PADRE, nơi d1 tốt hơn PKL. Câu hỏi nghiên cứu "PKL vs diffu-GRPO ở ngân sách nhỏ" là phù hợp.
 
 ---
@@ -246,7 +275,8 @@ Toàn bộ lưới mất 325 giây.
 | Lượt chính (20 câu) | ≈ 38 phút tính toán (00:53–01:30Z), chưa tính cài đặt; E2a 135 s, E3 2.123 s |
 | Tổng quota đã dùng sau lượt chính | **5 giờ 51 phút** (trang quota, 11/12/2026); còn ≈ 24 giờ trong tuần |
 | Quota tính cho lượt chính | ≈ 1 giờ 05 phút (4:46 → 5:51), so với ≈ 38 phút tính toán: phần chênh (≈ 70%) là thời gian cài đặt và phiên mở chờ tải kết quả. Khi lập ngân sách cần tính cả phần này, không chỉ thời gian tính toán |
-| E4 lượt 1 (Save Version) | Đã dùng 6 giờ 06 phút trước lượt chạy; lưới cấu hình 325 s (02:47–02:54Z, chưa tính cài đặt). Quota sau lượt: TODO |
+| E4 lượt 1 (Save Version) | 6:06 → 6:14 trước lượt 2, tức **khoảng 8 phút quota**; lưới cấu hình 325 s (02:47–02:54Z) |
+| E4 lượt 2 (Save Version) | Đã dùng 6 giờ 14 phút trước lượt chạy; lưới 1.065 s (03:16–03:36Z). Quota sau lượt: TODO |
 | Số tài khoản GPU của nhóm | TODO: chờ nhóm trả lời |
 
 ---
@@ -271,7 +301,9 @@ E4: `poc/notebooks/poc_gpu_e4.ipynb`, cùng cách chạy như trên; tải `/kag
 
 | Mục | Lý do chưa có |
 |---|---|
-| E4 lượt 2 – G ≥ 4, gen 256, r = 128 khi sinh từng lời giải | Notebook đã sẵn (commit `4c36d8f`), chưa chạy |
+| G = 6 hoặc G = 4 gen 256 với gradient checkpointing | Chưa thử; cách duy nhất còn lại để gần cấu hình d1 trên T4 |
+| Bộ nhớ pha log-prob khi μ lớn (μ × G chuỗi) | E4 chỉ chạy μ = 2 |
+| Chi phí thời gian của huấn luyện dài (hàng trăm bước) | E4 chỉ chạy 4 bước mỗi cấu hình |
 | Vì sao pha sinh của trainer tốn bộ nhớ hơn hàm sinh đánh giá nhiều như vậy | Mới có giả thuyết (temperature 0,9: nhiễu Gumbel và softmax trên toàn bộ từ vựng); chưa đo riêng |
 | Thưởng đúng đáp án GSM8K của d1 có bằng 0 khi model viết `\boxed{}` không | Đọc code: so khớp nguyên chuỗi (03 mục 2.2 #11). E4 mới có 4 lời giải, chưa đủ để đếm tần suất |
 | E5 – chi phí PKL-U / PKL k vị trí | Cần E4 |
