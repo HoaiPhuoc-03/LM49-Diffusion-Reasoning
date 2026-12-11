@@ -1,0 +1,26 @@
+{
+  "description": "Final numeric answers transcribed from the two E3 completions for each dev ID. Columns follow generation_lengths. Values describe what the model answered, including incorrect answers.",
+  "generation_lengths": [128, 256],
+  "answers_by_dev_id": {
+    "641": [100, 100],
+    "665": [14, 24],
+    "702": [20, 27],
+    "957": [12, 60],
+    "1503": [33, 33],
+    "3229": [9, 9],
+    "3272": [2220, 1800],
+    "3365": [66, 66],
+    "3833": [6, 6],
+    "3929": [6, 6],
+    "4880": [10, 20],
+    "5203": [2100, 2100],
+    "5358": [128, 128],
+    "5493": [6, 0],
+    "5683": [48, 48],
+    "5769": [113, 113],
+    "5871": [24, 24],
+    "6274": [9668, 9474],
+    "6404": [12, 10],
+    "7283": [14, 14]
+  }
+}
