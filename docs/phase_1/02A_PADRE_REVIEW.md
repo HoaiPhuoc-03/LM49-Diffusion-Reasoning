@@ -55,11 +55,11 @@ $$\mathbb{E}_{t, x_0, x_t} \left[ \frac{\partial_t \alpha_t}{1 - \alpha_t} \sum_
 ### A.2. Likelihood và Pseudo-Likelihood
 
 - **Likelihood (Hàm hợp lý đồng thời):** Với một chuỗi $y = (y^1, \dots, y^L)$ sinh ra từ mô hình $\pi_\theta$ theo prompt $x$, likelihood toàn chuỗi là $\pi_\theta(y \mid x)$. Trong AR LLM, likelihood tách thành tích các xác suất điều kiện nhân quả $\prod_{l=1}^L \pi_\theta(y^l \mid y^{<l}, x)$. Trong dLLM, mô hình không tham số hóa trực tiếp $\pi_\theta(y \mid x)$ mà chỉ tham số hóa các phân phối điều kiện khử nhiễu cục bộ (Sec. 4.2, trang 5517).
-- **Pseudo-Likelihood (Hàm giả hợp lý – Besag, 1975, 2001):** Ý tưởng cốt lõi của Besag (1975) là biểu diễn một phân phối đồng thời đa biến thông qua tích các phân phối điều kiện biên tại từng thành phần khi biết phần còn lại của cấu hình (Eq. 12, trang 5518):
+- **Pseudo-likelihood (hàm giả hợp lý, Besag 1975, 2001).** Với đề bài $x$ và lời giải $y$, chấm từng token dựa trên đề bài và toàn bộ các token còn lại, rồi nhân các xác suất có điều kiện đó. [PADRE Eq. 12, trang 5518](https://aclanthology.org/2026.eacl-long.257.pdf#page=5)
 
-$$\text{PL}(y) = \prod_{i=1}^{L} \pi_\theta(y^i \mid y^{-i})$$
+$$\text{PL}_\theta(y \mid x) = \prod_{i=1}^{L} \pi_\theta(y^i \mid x,y^{-i})$$
 
-trong đó $y^{-i}$ ký hiệu chuỗi $y$ đã loại bỏ (hoặc che đi) token thứ $i$. Besag (1975) chứng minh $\text{PL}(y)$ là một hàm điểm thống kê nhất quán (proper statistical score function): việc tối ưu hóa pseudo-likelihood hội tụ về đúng mô hình sinh thực sự (Sec. 4.2, trang 5518). Cơ sở cấu trúc sâu hơn nằm ở định lý phân rã **Hammersley–Clifford** (Clifford và Hammersley, 1971): với mọi phân phối dương chặt (strictly positive), phân phối đồng thời được xác định duy nhất bởi tập tất cả các phân phối điều kiện đơn token $\pi_\theta(y^i \mid y^{-i})$.
+Ở đây $y^{-i}$ là các token còn lại sau khi bỏ token thứ $i$. Tích trên là điểm số cho lời giải và nói chung khác xác suất sinh cả chuỗi $\pi_\theta(y\mid x)$. Kết quả lý thuyết áp dụng cho toàn bộ các phân phối điều kiện. Với hai phân phối có xác suất dương trên toàn miền, nếu chúng khớp điều kiện ở mọi vị trí và mọi ngữ cảnh thì chúng khớp cả phân phối chung. [PADRE Theorem 1, trang 5517](https://aclanthology.org/2026.eacl-long.257.pdf#page=4)
 
 ---
 
@@ -93,7 +93,7 @@ với $a_t^i$ là token thứ $t$ của $y^i$ và $s_t^i = (y_{<t}^i, x)$. Nhờ
 
 Theo phân tích tại Sec. 1, Sec. 3 và Sec. 4.2 của PADRE, bài toán cốt lõi cản trở việc áp dụng PGRL/PPO/GRPO lên dLLM là:
 
-1. **Xác suất đồng thời $\pi_\theta(y \mid x)$ bất khả thi (intractable):** Khác với AR phân rã đúng theo chuỗi $\prod_l \pi_\theta(y^l \mid y^{<l}, x)$, dLLM sinh văn bản qua nhiều bước khử nhiễu phi tuần tự và không phân rã được (non-sequential, non-factorized). Giá trị mật độ đồng thời $\pi_\theta(y \mid x)$ đòi hỏi phải lấy tổng qua một số lượng khổng lồ các quỹ đạo khử nhiễu $y_{1:T}$ (Sec. 4.2, Sec. 5, trang 5517 & 5521).
+1. **Khó tính xác suất đồng thời $\pi_\theta(y \mid x)$.** Quy tắc chuỗi $\pi_\theta(y \mid x)=\prod_l \pi_\theta(y^l \mid y^{<l},x)$ vẫn đúng cho dLLM. Mô hình tự hồi quy trực tiếp cho các xác suất theo tiền tố. Masked dLLM trực tiếp dự đoán token từ trạng thái bị che ở từng bước khử nhiễu. Để tính xác suất chính xác của lời giải cuối, cần lấy tổng qua các quỹ đạo khử nhiễu $y_{1:T}$ có thể sinh ra lời giải đó. [PADRE §4.2](https://aclanthology.org/2026.eacl-long.257.pdf#page=4) · [§5](https://aclanthology.org/2026.eacl-long.257.pdf#page=8)
 2. **Các giải pháp thay thế hiện có đều đánh đổi giữa chi phí, phương sai và độ lệch (bias):**
    - **Ước lượng ELBO bằng Monte Carlo (Nie et al., 2025):** Tính tốn kém vì cần lấy mẫu nhiều bước thời gian/mẫu nhiễu và chịu phương sai cao. Để giảm phương sai này, **VRPO / LLaDA 1.5** (Zhu et al., 2025) đề xuất kỹ thuật antithetic sampling, nhưng vẫn dựa trên xấp xỉ ELBO bằng Monte Carlo (Sec. 3, trang 5516).
    - **Xấp xỉ mean-field một bước (d1 / diffu-GRPO – Zhao et al., 2025):** Thực hiện một bước khử nhiễu duy nhất (che toàn bộ phần trả lời hoặc che ngẫu nhiên một phần đầu ra) để xấp xỉ xác suất từng vị trí token. Tuy nhanh, thực nghiệm trong PADRE (Sec. 5 & Fig. 2, trang 5521) cho thấy phân kỳ KL giữa mô hình thật của LLaDA-8B và xấp xỉ một bước của d1 rất lớn: **2.87** trên GSM8K và **3.15** trên MATH500.
@@ -127,7 +127,7 @@ $$J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}[r(\tau)] - \beta \mathbb{E}_{\ta
 *(Lưu ý kỹ thuật: Phương trình (30) trong bản in của bài báo viết nhầm dấu là $-\beta(D_{\text{KL}}(\pi_\theta \parallel q) + \log Z)$; khi khai triển từ (29) với $\log q = \log \pi_{\text{ref}} + r/\beta - \log Z$, dấu đúng trước $\log Z$ bên trong ngoặc là dấu trừ $-\log Z$. Vì $\beta \log Z$ là hằng số độc lập với $\theta$, kết luận cốt lõi không đổi: tối đa hóa $J(\theta)$ tương đương với tối thiểu hóa $D_{\text{KL}}(\pi_\theta \parallel q)$.)*
 
 #### Bước 2: Từ phân phối đồng thời sang phân phối điều kiện đơn token — Theorem 1 (Sec. 4.2)
-Do trực tiếp tối thiểu hóa $D_{\text{KL}}(\pi_\theta(y \mid x) \parallel q(y \mid x))$ bất khả thi với dLLM, PADRE dựa trên phân rã **Hammersley–Clifford** (Clifford và Hammersley, 1971) đối với các phân phối có giá dương chặt (full support — trong thực tế các LLM có phân phối gần như full support và luôn có thể đảm bảo dương chặt bằng temperature scaling):
+Do khó tính trực tiếp $D_{\text{KL}}(\pi_\theta(y \mid x) \parallel q(y \mid x))$ với dLLM, PADRE dùng kết quả về các phân phối điều kiện được nêu trong Theorem 1. **Full support** là giả định rằng mỗi phân phối gán xác suất dương cho mọi chuỗi trong miền đang xét. Đổi nhiệt độ có thể thay đổi trọng số giữa các token còn được phép lấy mẫu. Token đã bị cắt bằng top-k hoặc mask cứng vẫn có xác suất bằng 0. [PADRE Theorem 1, trang 5517](https://aclanthology.org/2026.eacl-long.257.pdf#page=4)
 
 - **Theorem 1 (Conditional equality implies joint equality, trang 5517):** Cho $p$ và $q$ là hai phân phối dương chặt trên $y = (y^1, \dots, y^L)$, và $y^{-i}$ là chuỗi $y$ bỏ đi token thứ $i$. Nếu $p(y^i \mid y^{-i}) = q(y^i \mid y^{-i})$ với mọi $i$ và mọi $y^{-i}$, thì $p(y) = q(y)$ với mọi $y$.
 
@@ -138,7 +138,9 @@ $$\sum_{i=1}^{L} \sum_{y^{-i}} \text{KL}\big(\pi_\theta(y^i \mid y^{-i}) \parall
 
 Tuy nhiên, không gian ngữ cảnh $y^{-i}$ có kích thước tổ hợp $|\mathcal{V}|^{L-1}$ nên không thể liệt kê hết. PADRE giải quyết bằng cách **đánh trọng số mỗi số hạng theo xác suất ngữ cảnh $\pi_\theta(y^{-i})$** rồi áp dụng luật kỳ vọng toàn phần $\pi_\theta(y^{-i})\pi_\theta(y^i \mid y^{-i}) = \pi_\theta(y)$ (Eqs. 5–9, trang 5518):
 
-$$J = \sum_y \sum_i \pi_\theta(y^{-i}) \text{KL}\big(\pi_\theta(y^i \mid y^{-i}) \parallel \tilde{q}(y^i \mid y^{-i})\big) = \sum_{i=1}^{L} \mathbb{E}_{y \sim \pi_\theta(y)}\left[\log \frac{\pi_\theta(y^i \mid y^{-i})}{\tilde{q}(y^i \mid y^{-i})}\right]$$
+$$J = \sum_{i=1}^{L}\sum_{y^{-i}} \pi_\theta(y^{-i}) \text{KL}\big(\pi_\theta(y^i \mid y^{-i}) \parallel \tilde{q}(y^i \mid y^{-i})\big) = \sum_{i=1}^{L} \mathbb{E}_{y \sim \pi_\theta}\left[\log \frac{\pi_\theta(y^i \mid y^{-i})}{\tilde{q}(y^i \mid y^{-i})}\right]$$
+
+Với mỗi vị trí $i$, KL đã lấy kỳ vọng theo token $y^i$. Vì vậy tổng bên ngoài ở vế đầu chạy qua từng ngữ cảnh $y^{-i}$ đúng một lần. Bản in Eq. 5 ký hiệu tổng theo $y$. Viết rõ miền tổng là $y^{-i}$ giúp vế đầu khớp với phép chuyển sang kỳ vọng theo chuỗi đầy đủ ở vế sau. [PADRE Eq. 5–10, trang 5518](https://aclanthology.org/2026.eacl-long.257.pdf#page=5)
 
 Từ đó thu được hàm mục tiêu cuối cùng $J_{\text{PKL}}(\theta)$ (Eq. 10, trang 5518):
 
@@ -160,7 +162,7 @@ $$\log \tilde{q}(y^i \mid y^{-i}) = \log \pi_{\text{ref}}(y^i \mid y^{-i}) + r(y
 Do $\log Z(y^{-i})$ độc lập với tham số $\theta$ của $\pi_\theta$, số hạng này là hằng số cộng thêm khi tính kỳ vọng theo $\pi_\theta(\cdot \mid y^{-i})$ và có thể **bỏ qua hoàn toàn** khi lấy đạo hàm tối ưu hóa.
 
 #### Bước 5: Liên hệ với Pseudo-Likelihood và dẫn xuất Policy Gradient (Eqs. 12–14, 17–20 & Remark 1)
-- Trong Eq. 10, số hạng đầu $-\mathbb{E}_{y \sim \pi_\theta}\sum_{i=1}^L \log \pi_\theta(y^i \mid y^{-i})$ chính là kỳ vọng của **âm log pseudo-likelihood** $-\log \text{PL}(y)$ của Besag (1975) (Eq. 12). Khi thay phân phối dữ liệu thực nghiệm bằng phân phối đích $\tilde{q}$, $J_{\text{PKL}}$ đóng vai trò một **pseudo-KL divergence** giữa $\pi_\theta$ và $q$ (Sec. 4.2, trang 5518–5519).
+- Trong Eq. 10, số hạng đầu $\mathbb{E}_{y \sim \pi_\theta}\sum_{i=1}^L \log \pi_\theta(y^i \mid y^{-i})$ có dấu cộng và là kỳ vọng của **log pseudo-likelihood** $\log \text{PL}(y)$ theo Eq. 12. Số hạng thứ hai trừ log-xác suất điều kiện của phân phối đích $\tilde{q}$. Hai số hạng tạo thành kỳ vọng của log-tỷ số trong mục tiêu pseudo-KL. Phần diễn giải ngay dưới Eq. 12 trong bài báo gọi hạng đầu là âm log pseudo-likelihood. Dạng có dấu cộng ở đây khớp với Eq. 10 đã in. [PADRE Eq. 10 và Eq. 12](https://aclanthology.org/2026.eacl-long.257.pdf#page=5)
 - Để dẫn xuất quy tắc gradient kiểu Policy Gradient (Sec. 8.1, Eqs. 17–20, trang 5525), PADRE xét hàm mục tiêu có **stop-gradient** ở kỳ vọng ngoài $y^{-i} \sim \pi_\theta(\cdot \mid x)$:
 
 $$\mathcal{L}_i(\theta) := \mathbb{E}_{y^{-i} \sim \pi_\theta(\cdot \mid x)}^{\text{no-grad}}\left[\text{KL}\big(\pi_\theta(y_i \mid y_{-i}, x) \parallel q(y_i \mid y_{-i}, x)\big)\right]$$
@@ -287,10 +289,10 @@ flowchart LR
 
 | Khía cạnh | Lập luận lý thuyết chặt chẽ trong bài báo | Xấp xỉ / Heuristic khi triển khai thực tế | Hệ quả & Mức độ kiểm chứng |
 |---|---|---|---|
-| **1. Tương đương tối ưu hóa RLHF** | $J_\beta(\pi_\theta) \leftrightarrow D_{\text{KL}}(\pi_\theta \parallel q)$ (Eqs. 26–30); **Theorem 1** (Hammersley–Clifford) bảo đảm khớp mọi điều kiện biên đồng nghĩa khớp phân phối đồng thời khi có full support. | Giả định LLM có giá dương chặt (hoặc gần như full support, có thể đảm bảo bằng temperature scaling, Sec. 4.2). | Được kiểm chứng chính xác ở mức sai số máy ($10^{-16}$ và hội tụ $D_{\text{KL}} < 10^{-5}$) trong PoC Phần 1. |
+| **1. Tương đương tối ưu hóa RLHF** | Tối đa hóa $J_\beta(\pi_\theta)$ tương đương tối thiểu hóa $D_{\text{KL}}(\pi_\theta \parallel q)$ (Eqs. 26–30). Theo **Theorem 1**, với hai phân phối có full support, khớp mọi phân phối điều kiện đơn token kéo theo khớp phân phối chung. | Full support là giả định trên miền chuỗi đang xét. Temperature scaling chỉ đổi trọng số giữa các lựa chọn còn trong miền lấy mẫu. Top-k hoặc mask cứng có thể gán xác suất 0 cho các lựa chọn bị loại. | PoC Phần 1 kiểm tra các đẳng thức trên một miền rời rạc có xác suất dương. Sai lệch của đẳng thức ở cỡ $10^{-16}$ và KL sau tối ưu nhỏ hơn $10^{-5}$. |
 | **2. Hàm mục tiêu $J_{\text{PKL}}$ & Triệt tiêu $Z$** | Đánh trọng số $\pi_\theta(y^{-i})$ (Eqs. 5–10) + đặt **stop-gradient** ở kỳ vọng ngoài $y^{-i}$ (Eq. 17) cho ra Eq. 20: hàm phân hoạch điều kiện $Z(y^{-i})$ tự triệt tiêu nhờ $\mathbb{E}[\nabla \log p_\theta] = 0$. | Khi chuyển sang Algorithm 1 (Eq. 14), thay quy tắc gradient thuần (Eq. 13/20) bằng **GRPO group-normalized advantage** $\widehat{A}$, **ratio clipping** $\epsilon$, và trừ tường minh $\beta D_{\text{KL}}$ từng token. | Eq. 14 ổn định huấn luyện trực tuyến nhưng về hình thức thay thế gradient lý thuyết thuần bằng surrogate kiểu PPO/GRPO. |
 | **3. Tính xác suất điều kiện $\pi_\theta(y^i \mid y^{-i})$** | Định nghĩa đúng là phân phối điều kiện biên của phân phối đồng thời cảm sinh từ toàn bộ quá trình khuếch tán (tổng qua $y_{1:T}$, Eq. 22). | Xấp xỉ bằng **một bước giải nhiễu duy nhất** $f_\theta(w_i \mid y_1)$ với $y_1 = y_0^{-i} \cup \{\text{[MASK]}_i\}$ (Eqs. 16, 25, Footnote 3). | Fig. 2 cho thấy KL điều kiện giảm xuống $\lesssim 1$ (tốt hơn nhiều so với 2.87–3.15 của d1) nhưng **chưa bằng 0**; chính tác giả nêu đây là hạn chế lý thuyết ở Sec. 7. |
-| **4. Truyền thẳng song song nhiều vị trí ($\tilde{x}$)** | Đúng **chính xác** cho Transformer **1 tầng** nhờ tied position embeddings và Ràng buộc (A), (B) của $\mathcal{M}$ (Sec. 4.4). | Với Transformer **nhiều tầng**, $y^j$ chú ý tới $y^i$ ở tầng 1 gây rò rỉ thông tin ở các tầng sau. Bài báo giải quyết bằng **PKL-U** (block mean-field, Eq. 31) và **PKL-T** (chú ý theo $U_i$, Eqs. 32–33). | PoC Phần 2 đo được sai lệch bằng $2.38\times 10^{-7}$ ở 1 tầng nhưng vọt lên $1.60\times 10^{-2}$ ở 2 tầng; PKL-U/PKL-T đều đạt độ chính xác thấp hơn PKL đầy đủ trên Table 1 & 2. |
+| **4. Truyền thẳng song song nhiều vị trí ($\tilde{x}$)** | Với Transformer **1 tầng**, ghép vị trí và áp dụng Ràng buộc (A), (B) của $\mathcal{M}$ cho cùng kết quả với cách che riêng từng token (Sec. 4.4). | Với Transformer **nhiều tầng**, $y^j$ có thể mang thông tin về $y^i$ từ tầng trước. Khi vị trí mask đọc $y^j$, thông tin về token cần che có thể bị lộ. **PKL-U** và **PKL-T** dùng các ngữ cảnh khác để xấp xỉ điều kiện. | Sai lệch logit tối đa trong PoC là $2.38\times 10^{-7}$ ở 1 tầng và $1.60\times 10^{-2}$ ở 2 tầng. Trong paper, PKL-U và PKL-T đều thấp hơn PKL trên GSM8K và 6 cấu hình sinh mã. Cả hai lại cao hơn PKL trên MATH500 và MATH. [PADRE Bảng 1](https://aclanthology.org/2026.eacl-long.257.pdf#page=9) · [Bảng 2](https://aclanthology.org/2026.eacl-long.257.pdf#page=15) |
 | **5. Lấy mẫu chỉ số vị trí (MC Sampling)** | $J_{\text{PKL}}$ là tổng trên $i=1..L$; chọn ngẫu nhiên $i$ và nhân hệ số cho ước lượng gradient **không chệch** (unbiased, Sec. 4.4 & Sec. 10). | Dùng gradient accumulation qua các lần lấy mẫu ngẫu nhiên $i$ (hoặc tập $U$) để giảm chi phí từ $K\times$ xuống gần tương đương d1 mỗi bước. | Ở ngân sách FLOP rất thấp (Fig. 4), PKL tạm thời kém hơn d1 do mới cập nhật ít vị trí, nhưng vượt lên khi tổng FLOP tăng. |
 | **6. Prompt Perturbation (PKL+)** | Không bắt buộc trong chứng minh Theorem 1 hay $J_{\text{PKL}}$ (bản không nhiễu PKL đã đạt điều kiện tối ưu). | Che ngẫu nhiên token trong prompt $x$ với $p_{\text{drop}} = 0.15$ (kế thừa từ Zhao et al., 2025) như dropout regularization. | Đem lại mức tăng thực nghiệm rõ rệt nhất trên toán học (+1.7% GSM8K, +1.5% MATH500, +2.7% MATH so với PKL ở Table 1). |
 
@@ -302,26 +304,26 @@ flowchart LR
 
 | Hạng mục | Thông tin ghi nhận trực tiếp trong bài báo PADRE |
 |---|---|
-| **Mô hình nền (Base Model)** | **LLaDA-8B** (Nie et al., 2025), sử dụng lịch trình nhiễu tuyến tính $\alpha_t = 1 - t$ (Sec. 5, Sec. 9.1). |
-| **Tập dữ liệu Toán học** | 1) **GSM8K** (Cobbe et al., 2021): toán lời văn cấp tiểu học nhiều bước.<br>2) **MATH** (Hendrycks et al., 2021): tập bài toán cấp độ cao.<br>3) **MATH500** (Lightman et al., 2023): tập con tuyển chọn của MATH.<br>*(Tất cả dùng split có sẵn trên Hugging Face, Sec. 9.1, trang 5527).* |
-| **Tập dữ liệu Sinh mã nguồn** | 1) **HumanEval** (Chen, 2021) — đánh giá tại các độ dài chuỗi sinh `128`, `256`, `512` (Table 2).<br>2) **MBPP** (Austin et al., 2021b) — đánh giá tại các độ dài chuỗi sinh `128`, `256`, `512` (Table 2). |
-| **Các Baseline đối chứng** | **Dream 7B** (Ye et al., 2025), **VRPO** (Zhu et al., 2025), **wd1** (Tang et al., 2025), **LLaDA-8B** gốc và các biến thể hậu huấn luyện **+ SFT**, **+ diffu-GRPO**, **+ d1-LLaDA** (Zhao et al., 2025). *(Lưu ý: Các điểm số baseline trong Table 1 và Table 2 được lấy từ tài liệu/literature và Zhao et al., 2025, không phải chạy lại toàn bộ.)* |
-| **Mã nguồn nền tham chiếu** | Dựa trên codebase và siêu tham số của **d1** (`https://github.com/dllm-reasoning/d1`, Zhao et al., 2025, Sec. 5, chú thích 2, trang 5521). Không có repository riêng cho PADRE được công bố trong bài báo. |
-| **Phương pháp đánh giá & Reward** | **0-shot prompting** theo đúng các prompt của Zhao et al. (2025). **Composite reward** kết hợp phần thưởng định dạng (formatting) và độ đúng (correctness) theo Zhao et al. (2025) (Sec. 5, trang 5521). |
-| **Phần cứng & Cấu hình huấn luyện** | - **Phần cứng:** Máy Lambda Labs với **8 × NVIDIA A100-80G GPU** (Sec. 9.1, trang 5527).<br>- **Optimizer:** AdamW với $\beta_1 = 0.9, \beta_2 = 0.99$, learning rate $= 5 \times 10^{-6}$, **cosine learning rate annealing**.<br>- **Số bước & Dừng sớm:** Huấn luyện `10k` bước (10,000 steps) và dùng **early stopping dựa trên tập validation** (Sec. 9.1).<br>- **Prompt perturbation:** Che token của prompt với xác suất $p = 0.15$ (cho PKL+). |
-| **Chi tiết bài báo KHÔNG nêu trực tiếp** | Bài báo không ghi tường minh giá trị của: kích thước nhóm $G$, hệ số $\beta$ của KL, ngưỡng cắt $\epsilon$ của clipping, batch size, kích thước block $K$, số bước khử nhiễu khi sinh mẫu, hay có sử dụng LoRA/PEFT hay full fine-tuning (chỉ dẫn tham chiếu sang cấu hình và mã nguồn của Zhao et al., 2025). |
+| **Mô hình nền (Base Model)** | **LLaDA-8B** (Nie et al., 2025), sử dụng lịch trình nhiễu tuyến tính $\alpha_t = 1 - t$. [Repo chính thức của LLaDA](https://github.com/ML-GSAI/LLaDA) · [PADRE §5](https://aclanthology.org/2026.eacl-long.257.pdf#page=8) · [§9.1](https://aclanthology.org/2026.eacl-long.257.pdf#page=14) |
+| **Tập dữ liệu Toán học** | 1) **[GSM8K](https://huggingface.co/datasets/openai/gsm8k)** (Cobbe et al., 2021): toán lời văn cấp tiểu học nhiều bước.<br>2) **[MATH](https://huggingface.co/datasets/EleutherAI/hendrycks_math)** (Hendrycks et al., 2021): tập bài toán cấp độ cao.<br>3) **[MATH500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500)** (Lightman et al., 2023): tập con tuyển chọn của MATH.<br>*(Tất cả dùng split có sẵn trên Hugging Face, Sec. 9.1, trang 5527).* |
+| **Tập dữ liệu Sinh mã nguồn** | 1) **[HumanEval](https://huggingface.co/datasets/openai/openai_humaneval)** (Chen, 2021) — đánh giá tại các độ dài chuỗi sinh `128`, `256`, `512` (Table 2).<br>2) **[MBPP](https://huggingface.co/datasets/google-research-datasets/mbpp)** (Austin et al., 2021b) — đánh giá tại các độ dài chuỗi sinh `128`, `256`, `512` (Table 2). |
+| **Các Baseline đối chứng** | **Dream 7B** (Ye et al., 2025), **VRPO** (Zhu et al., 2025), **wd1** (Tang et al., 2025), **LLaDA-8B** gốc và các biến thể hậu huấn luyện **+ SFT**, **+ diffu-GRPO**, **+ d1-LLaDA** (Zhao et al., 2025). PADRE lấy các điểm đối chứng từ những công trình trước. [Dream 7B](https://arxiv.org/abs/2508.15487) · [VRPO](https://arxiv.org/abs/2505.19223) · [wd1](https://arxiv.org/abs/2507.08838) · [d1](https://arxiv.org/abs/2504.12216) · [PADRE Bảng 1](https://aclanthology.org/2026.eacl-long.257.pdf#page=9) · [Bảng 2](https://aclanthology.org/2026.eacl-long.257.pdf#page=15) |
+| **Mã nguồn nền tham chiếu** | PADRE dựa trên codebase và siêu tham số của d1 (Zhao et al., 2025). Bài báo không công bố repository riêng cho PADRE. [Repo chính thức của d1](https://github.com/dllm-reasoning/d1) · [PADRE §5, chú thích 2](https://aclanthology.org/2026.eacl-long.257.pdf#page=8) |
+| **Phương pháp đánh giá & Reward** | **0-shot prompting** theo đúng các prompt của Zhao et al. (2025). **Composite reward** kết hợp phần thưởng định dạng (formatting) và độ đúng (correctness). [PADRE §5](https://aclanthology.org/2026.eacl-long.257.pdf#page=8) · [Bài báo d1](https://arxiv.org/abs/2504.12216) |
+| **Phần cứng & Cấu hình huấn luyện** | Máy Lambda Labs với **8 GPU NVIDIA A100-80GB**. Dùng AdamW với $\beta_1 = 0.9$, $\beta_2 = 0.99$ và learning rate $5 \times 10^{-6}$ theo lịch cosine. Huấn luyện 10.000 bước và dừng sớm theo tập validation. PKL+ che token của prompt với xác suất $p = 0.15$. [PADRE §9.1](https://aclanthology.org/2026.eacl-long.257.pdf#page=14) |
+| **Chi tiết bài báo KHÔNG nêu trực tiếp** | Bài báo không ghi tường minh kích thước nhóm $G$, hệ số $\beta$ của KL, ngưỡng cắt $\epsilon$, batch size, kích thước block $K$, số bước khử nhiễu khi sinh mẫu và việc dùng LoRA/PEFT hay full fine-tuning. [PADRE §5](https://aclanthology.org/2026.eacl-long.257.pdf#page=8) · [§9.1](https://aclanthology.org/2026.eacl-long.257.pdf#page=14) |
 
 ---
 
 ### C.2. Kết quả thực nghiệm và Chi phí tính toán
 
-#### 1. Độ chính xác của xấp xỉ phân phối (Sec. 5 & Fig. 2, trang 5521)
+#### 1. Độ chính xác của xấp xỉ phân phối ([PADRE §5 và Hình 2, trang 5521](https://aclanthology.org/2026.eacl-long.257.pdf#page=8))
 Khi đo phân kỳ KL giữa xác suất đúng của LLaDA-8B (lấy tổng trên mọi bước thời gian, thực hiện trên một tập con nhỏ của dữ liệu kiểm thử do chi phí tính toán cao — Footnote 1) so với các xấp xỉ:
 - **d1 (one-step mean-field):** KL đạt **2.87** trên GSM8K và **3.15** trên MATH500.
 - **PKL (conditional likelihood không perturbation):** KL điều kiện trung bình **xấp xỉ hoặc nhỏ hơn 1 ($\lesssim 1$)** — chính xác hơn đáng kể so với d1, dù vẫn chưa hoàn hảo.
 - **PKL-U và PKL-T:** Đều tốt hơn d1 nhưng kém hơn PKL (trên hai tập dữ liệu không thấy xu hướng nhất quán ai hơn ai giữa PKL-U và PKL-T; theo biểu đồ Fig. 2 trên GSM8K, PKL-U khoảng ~2.3–2.4 và PKL-T khoảng ~1.9).
 
-#### 2. Kết quả trên các Benchmark Toán học (Table 1, trang 5522)
+#### 2. Kết quả trên các benchmark toán học ([PADRE Bảng 1, trang 5522](https://aclanthology.org/2026.eacl-long.257.pdf#page=9))
 
 | Method | GSM8K | MATH500 | MATH |
 |---|---:|---:|---:|
@@ -343,9 +345,9 @@ Khi đo phân kỳ KL giữa xác suất đúng của LLaDA-8B (lấy tổng tr�
 - Tất cả 4 biến thể của PADRE đều vượt trội LLaDA 8B gốc và vượt `d1-LLaDA` trên cả GSM8K lẫn MATH500.
 - **PKL+** đạt kết quả cao nhất ở cả 3 tập toán: vượt `d1-LLaDA` **+5.2 điểm** trên GSM8K (87.3 vs. 82.1), **+2.2 điểm** trên MATH500 (42.4 vs. 40.2), và vượt Dream 7B trên MATH (44.3 vs. 42.9).
 - Đáng chú ý, trên MATH500 và MATH, hai biến thể nhanh **PKL-U** (41.9 / 43.2) và **PKL-T** (41.2 / 43.0) thậm chí đạt điểm cao hơn **PKL** chưa nhiễu prompt (40.9 / 41.6), nhưng vẫn thấp hơn **PKL+** (42.4 / 44.3).
-- Trên đường cong huấn luyện **Fig. 3** (GSM8K tới 8,000 bước cập nhật, trang 5527), đường reward của PADRE ("Ours") tăng ổn định và duy trì cao hơn rõ rệt so với `d1-LLaDA` từ khoảng bước ~1,000 đến 8,000.
+- Trên đường cong huấn luyện GSM8K, reward của PADRE tăng ổn định và duy trì cao hơn `d1-LLaDA` từ khoảng bước 1.000 đến 8.000. [PADRE Hình 3, trang 5527](https://aclanthology.org/2026.eacl-long.257.pdf#page=14)
 
-#### 3. Kết quả trên các Benchmark Sinh mã nguồn (Table 2, trang 5528)
+#### 3. Kết quả trên các benchmark sinh mã nguồn ([PADRE Bảng 2, trang 5528](https://aclanthology.org/2026.eacl-long.257.pdf#page=15))
 
 | Model | HumanEval (128) | HumanEval (256) | HumanEval (512) | MBPP (128) | MBPP (256) | MBPP (512) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -357,9 +359,9 @@ Khi đo phân kỳ KL giữa xác suất đúng của LLaDA-8B (lấy tổng tr�
 
 *(Theo Footnote 4 trang 5528, kết quả baseline được trích từ Zhao et al., 2025; Table 2 không báo cáo riêng hàng `PKL+`.)*
 
-**Nhận xét chính từ Table 2:** **+ PKL** đạt kết quả tốt nhất trên cả 6 cấu hình (HumanEval và MBPP ở cả 3 độ dài 128, 256, 512), trong khi **+ PKL-U** và **+ PKL-T** đều cải thiện nhất quán so với `LLaDA-8B` và `+ d1`.
+**Nhận xét từ Bảng 2.** **PKL** đạt điểm cao nhất ở cả 6 cấu hình. **PKL-U** vượt LLaDA-8B gốc và d1 ở cả 6 cấu hình. **PKL-T** vượt LLaDA-8B gốc ở cả 6 cấu hình và vượt d1 ở 5/6 cấu hình. Ở **MBPP với 128 token**, PKL-T đạt **40,3%**, thấp hơn **40,5%** của d1 đúng **0,2 điểm phần trăm**. [PADRE Bảng 2](https://aclanthology.org/2026.eacl-long.257.pdf#page=15)
 
-#### 4. Chi phí tính toán và So sánh theo cùng ngân sách FLOP (Sec. 10 & Fig. 4, trang 5529)
+#### 4. Chi phí tính toán và so sánh theo cùng ngân sách FLOP ([PADRE §10 và Hình 4, trang 5529](https://aclanthology.org/2026.eacl-long.257.pdf#page=16))
 - **Chi phí thô (Naive):** Đánh giá đầy đủ PKL tốn gấp **$K$ lần** tính toán so với 1 lượt truyền của d1/diffu-GRPO (với $K$ là kích thước block).
 - **Giảm tải bằng Monte Carlo & Gradient Accumulation:** Do $J_{\text{PKL}}$ là tổng tuyến tính theo từng vị trí token, việc lấy mẫu ngẫu nhiên các chỉ số $i$ (hoặc các tập con $U$ ở PKL-U) kết hợp gradient accumulation cho phép thu về ước lượng gradient không chệch chỉ trong một backward pass.
 - **Chi phí của PKL-U và PKL-T:** Cả hai biến thể đều tiêu tốn thời gian mỗi bước **tương đương với d1**, vì phần tính toán cốt lõi giống d1 và thay đổi ở mặt nạ chú ý ảnh hưởng rất nhỏ lên chi phí tính gradient.
@@ -367,26 +369,26 @@ Khi đo phân kỳ KL giữa xác suất đúng của LLaDA-8B (lấy tổng tr�
 
 ---
 
-### C.3. Hạn chế trong paper (Sec. 7 & Quan sát phản biện từ bài báo)
+### C.3. Hạn chế trong paper ([PADRE §7, trang 5522](https://aclanthology.org/2026.eacl-long.257.pdf#page=9) và quan sát về khả năng tái lập)
 
 1. **Mở rộng quy mô có cơ sở lý thuyết (Theoretically principled scaling – Sec. 7, trang 5522):** Đây là hạn chế lớn nhất được chính tác giả thừa nhận. Các heuristic xấp xỉ xác suất điều kiện một bước vẫn gặp vấn đề lý thuyết tương tự Nie et al. (2025) và Zhao et al. (2025) (tồn tại sai lệch giữa phân phối điều kiện xấp xỉ và phân phối điều kiện đúng từ quá trình khuếch tán nhiều bước; rò rỉ thông tin khi mở rộng augmented sequence cho Transformer nhiều tầng).
 2. **Phạm vi tập dữ liệu còn hạn chế (Sec. 7):** Thực nghiệm mới chỉ kiểm tra trên một số tập toán học và sinh mã phổ biến; đặc biệt bài báo lưu ý các tác vụ đòi hỏi **nhiều bước suy luận dài** như **Sudoku** (vốn đã khó với các dLLM trước đó) có thể làm trầm trọng hơn sai số của phép xấp xỉ phân phối điều kiện.
 3. **Khoảng trống tái lập quan sát trực tiếp trong bài báo:**
-   - Bài báo **chưa công bố repository mã nguồn PADRE độc lập** (chỉ dẫn link tới `d1` của Zhao et al., 2025) và không liệt kê đầy đủ một số siêu tham số chạy RL ($G$, $\beta$, $\epsilon$, batch size, block size $K$), nên nhóm nghiên cứu phải kế thừa/xác minh lại trong codebase `d1` ở các bước khảo sát kỹ thuật tiếp theo.
-   - Đánh giá KL xấp xỉ ở Fig. 2 mới tiến hành trên một tập con nhỏ của dữ liệu test do chi phí tính xác suất thật của dLLM rất đắt đỏ (Footnote 1).
-   - Thực nghiệm gốc chạy trên **8 × A100-80G** trong 10,000 bước — vượt xa phần cứng thông thường của nhóm sinh viên nếu giữ nguyên quy mô 8B và cấu hình đầy đủ.
+   - Bài báo dẫn tới mã nguồn d1 và còn thiếu thông tin về một số siêu tham số RL ($G$, $\beta$, $\epsilon$, batch size, block size $K$). [PADRE §5 và chú thích 2](https://aclanthology.org/2026.eacl-long.257.pdf#page=8) · [Cấu hình huấn luyện, §9.1](https://aclanthology.org/2026.eacl-long.257.pdf#page=14) · [Repo d1](https://github.com/dllm-reasoning/d1)
+   - Đánh giá KL ở Hình 2 chỉ dùng một tập con nhỏ của dữ liệu test do chi phí tính xác suất thật của dLLM. [PADRE Hình 2 và chú thích 1](https://aclanthology.org/2026.eacl-long.257.pdf#page=8)
+   - Thực nghiệm gốc dùng **8 GPU A100-80GB** và 10.000 bước. Cấu hình này vượt tài nguyên nhóm đã khảo sát cho LM49. [PADRE §9.1](https://aclanthology.org/2026.eacl-long.257.pdf#page=14) · [Khảo sát kỹ thuật LM49](03_TECHNICAL_SURVEY.md)
 
 ---
 
 ### C.4. Khả năng kế thừa và đơn giản hóa cho nhóm LM49
 
-Vì nhóm LM49 hướng tới giải quyết bài toán huấn luyện dLLM cho suy luận bằng pseudo-likelihood trong giới hạn tài nguyên thực tế (và không bắt buộc tái hiện toàn bộ cấu hình 8 × A100-80G của LLaDA-8B), có thể phân tách rõ các thành phần của PADRE theo mức độ kế thừa:
+Các phương án dưới đây xuất phát từ khảo sát PADRE. Cấu hình LM49 dùng cho GĐ2 được ghi trong [Master Design](06_MASTER_DESIGN.md).
 
 | Thành phần của PADRE | Đề xuất xử lý cho LM49 | Cơ sở lý giải |
 |---|---|---|
-| **Hàm mục tiêu $J_{\text{PKL}}$ + Eq. 14 (GRPO + Conditional KL)** | **Kế thừa trực tiếp** (cốt lõi phương pháp). | Không cần hàm phân hoạch $Z$, tương thích với mọi dLLM dạng masked diffusion, giữ đúng nghiệm tối ưu RLHF trên phương diện lý thuyết và dễ cài đặt trên PyTorch. |
+| **Hàm mục tiêu $J_{\text{PKL}}$ và Eq. 14** | Kế thừa cách tính điểm có điều kiện và cấu trúc loss có clipping. LM49 dùng `old_logp` của policy lúc sinh rollout làm mẫu số của tỷ số. | Giữ cố định snapshot khi dùng lại rollout. Nếu thử KL, policy tham chiếu được đóng băng riêng. Ở E5, đặt hệ số KL và weight decay bằng 0 để kiểm tra cập nhật từ reward. [Pipeline huấn luyện của LM49](06_MASTER_DESIGN.md#4-pipeline-huấn-luyện) |
 | **Ước lượng điều kiện một bước $f_\theta(w_i \mid y_1)$** | **Kế thừa trực tiếp**. | Là cơ chế chuẩn duy nhất để đọc xác suất điều kiện từ denoiser LLaDA/dLLM mà không phải lấy tổng qua quỹ đạo $y_{1:T}$. |
-| **Prompt Perturbation ($p_{\text{drop}} = 0.15$, PKL+)** | **Kế thừa trực tiếp** (nên bật mặc định nếu dùng cấu hình PKL). | Chi phí gần như bằng 0 (chỉ mask ngẫu nhiên prompt đầu vào), nhưng ở Table 1 giúp cải thiện mạnh nhất (+1.7% GSM8K, +1.5% MATH500, +2.7% MATH). |
+| **Prompt Perturbation ($p_{\text{drop}} = 0.15$, PKL+)** | Giữ làm phương án mở rộng. Cấu hình so sánh ban đầu của LM49 đặt xác suất che prompt bằng 0 cho cả sampled PKL và adapted diffu-GRPO. | Hai lượt chạy giữ cùng prompt để so sánh cách tính điểm token. Trong PADRE, PKL+ cao hơn PKL lần lượt 1,7, 1,5 và 2,7 điểm phần trăm trên GSM8K, MATH500 và MATH. [PADRE Bảng 1](https://aclanthology.org/2026.eacl-long.257.pdf#page=9) · [Thiết kế đối chứng của LM49](06_MASTER_DESIGN.md#2-model-dữ-liệu-và-đối-chứng) |
 | **MC Index Sampling + Gradient Accumulation / PKL-U / PKL-T** | **Kế thừa có chọn lọc / Đơn giản hóa:** ưu tiên **MC Index Sampling** hoặc **PKL-U** (hoặc **PKL-T**) thay cho quét đủ toàn bộ $L$ vị trí mỗi bước. | Quét đủ $L$ vị trí tốn $L\times$ (hoặc $K\times$) forward pass; MC sampling giữ tính không chệch với 1–vài chỉ số mỗi bước, còn PKL-U / PKL-T tốn thời gian mỗi bước tương đương baseline `d1`. |
 | **Baseline đối chứng tối thiểu** | **Kế thừa thiết lập so sánh với `d1` / `diffu-GRPO`** (và mô hình nền chưa fine-tune). | PADRE dùng chung khung thực nghiệm với `d1`; việc so sánh trực tiếp PADRE (ví dụ PKL+ / PKL-MC / PKL-U) với `d1` trên cùng model, dataset và ngân sách FLOP/GPU giúp kiểm chứng công bằng giá trị của pseudo-likelihood. |
 | **Quy mô mô hình, độ dài chuỗi và số bước (8B / 10k steps / 5 benchmarks)** | **Đơn giản hóa theo kết quả khảo sát kỹ thuật (Task của người 3 & 4).** | Khuyến nghị thu gọn phạm vi benchmark (ví dụ tập trung 1–2 benchmark toán nhẹ như GSM8K / tập con), giảm số bước sinh mẫu / độ dài sinh / số lượng $G$, và cân nhắc fine-tune tiết kiệm bộ nhớ nếu phần cứng hạn chế (chốt cụ thể trong `04_SOLUTION_DESIGN.md` và `06_MASTER_DESIGN.md`). |
@@ -414,6 +416,8 @@ Vì nhóm LM49 hướng tới giải quyết bài toán huấn luyện dLLM cho 
 3. **Kiểm chứng Algorithm 1 và hàm mất mát Eq. 14 trên CPU:**
    - Chuẩn hóa advantage GRPO (Eq. 1) đạt mean **`0.000e+00`**, std **`1.000000`**; prompt perturbation $p_{\text{drop}}=0.15$ trên 10,000 token đạt tỷ lệ thực nghiệm **`0.1551`**.
    - Chạy thực tế 5 bước huấn luyện AdamW ($\beta_1=0.9, \beta_2=0.99$) cho cả 6 phương án (`d1`, `PKL`, `PKL+`, `PKL-MC`, `PKL-U`, `PKL-T`): tất cả đều cho loss hữu hạn, chuẩn cập nhật tham số dương ($\approx 0.0310$–$0.0322$), và $D_{\text{KL}}$ tăng hợp lý từ `0.00e+00` tại bước 0 lên `7.239e-04`–`1.889e-03` tại bước 4 (`13.70`–`36.16 ms/step` trên CPU).
+
+**Giới hạn của PKL-MC trong PoC.** Nhánh PKL-MC hiện nhân log-xác suất với độ dài lời giải $L$ trước khi tính tỷ số. Nếu bỏ qua giới hạn log-tỷ số, phép nhân này biến tỷ số $\rho$ thành $\rho^L$ và có thể làm thay đổi lúc clipping có tác dụng trong loss. Kết quả 5 bước xác nhận nhánh này chạy được và cập nhật được tham số trên mô hình nhỏ. Phép đối chiếu Monte Carlo ở mục 1 kiểm tra riêng gradient Eq. 20 trên bài toán rời rạc. Nhóm sẽ rà lại cách tính loss PKL-MC khi triển khai GĐ2 theo [Master Design](06_MASTER_DESIGN.md#4-pipeline-huấn-luyện). [Nhánh PKL-MC trong mã PoC](../../poc/scripts/padre_poc.py#L842)
 
 ---
 
