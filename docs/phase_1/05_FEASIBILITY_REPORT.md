@@ -276,7 +276,7 @@ Cấu hình gốc của d1 (G 6, gen 256, r 128) **không chạy được** nế
 | Tổng quota đã dùng sau lượt chính | **5 giờ 51 phút** (trang quota, 11/12/2026); còn ≈ 24 giờ trong tuần |
 | Quota tính cho lượt chính | ≈ 1 giờ 05 phút (4:46 → 5:51), so với ≈ 38 phút tính toán: phần chênh (≈ 70%) là thời gian cài đặt và phiên mở chờ tải kết quả. Khi lập ngân sách cần tính cả phần này, không chỉ thời gian tính toán |
 | E4 lượt 1 (Save Version) | 6:06 → 6:14 trước lượt 2, tức **khoảng 8 phút quota**; lưới cấu hình 325 s (02:47–02:54Z) |
-| E4 lượt 2 (Save Version) | Đã dùng 6 giờ 14 phút trước lượt chạy; lưới 1.065 s (03:16–03:36Z). Quota sau lượt: TODO |
+| E4 lượt 2 (Save Version) | 6:14 → **6:34** (trang quota, 11/12/2026), tức **khoảng 20 phút quota**; lưới cấu hình 1.065 s (≈ 18 phút, 03:16–03:36Z). Còn ≈ 23 giờ 26 phút trong tuần |
 | Số tài khoản GPU của nhóm | TODO: chờ nhóm trả lời |
 
 ---

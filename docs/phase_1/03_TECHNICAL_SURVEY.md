@@ -238,11 +238,15 @@ Hệ quả cho nhiệm vụ B: chữ Hán không bị tách vụn (đa số 1 to
 **`hllj/vi_gsm8k`** (7.473 train / 1.319 test, trường `index`, `question`, `explanation`, `answer`):
 - `index` khớp thứ tự GSM8K gốc; `answer` trùng đáp án tiếng Anh 100% (nhiều khả năng chép lại, không phải dịch).
 - `explanation` là lời giải đã rút gọn, không còn các phép tính `<<…>>` như bản gốc.
-- Tập hợp các số trong đề tiếng Việt trùng bản tiếng Anh ở 89,1% câu. Đây là cận trên của lỗi dịch số liệu, vì phép so khớp này đếm cả trường hợp dịch đúng mà đổi chữ thành số (ví dụ "one inch" → "1 inch", câu 204).
+- Tập hợp các số trong đề tiếng Việt trùng bản tiếng Anh ở 89,1% câu. 10,9% câu lệch chỉ là chỉ báo thô của lỗi dịch số liệu: phép so khớp đếm nhầm cả trường hợp dịch đúng mà đổi chữ thành số (ví dụ "one inch" → "1 inch", câu 204), và bỏ sót lỗi dịch số viết bằng chữ (câu 839 bên dưới).
 - Câu hỏi tiếng Việt dài gấp 2,56 lần số token (trung vị). Có 44 câu train và 8 câu test dài hơn 5 lần bản gốc. Ví dụ câu test 503 bị lặp một câu vô hạn, dài 15.810 ký tự.
-- 10 cặp mẫu để đọc nằm trong file bằng chứng, mục `vi_gsm8k.samples_for_reading`. Ý kiến về chất lượng dịch: TODO (Thi đọc).
+- Đọc 10 cặp mẫu ngẫu nhiên từ tập train (seed 42; file bằng chứng, mục `vi_gsm8k.samples_for_reading`). Cả 10 đáp án đều trùng bản gốc. Chất lượng dịch câu hỏi:
+  - 5/10 câu dịch đúng nghĩa, tự nhiên (câu 912, 1143, 2006, 6033, 6074).
+  - 4/10 câu có lỗi nhỏ, không đổi đáp án: dịch sai thuật ngữ ("hedge fund" → "quỹ đầu tư đa dạng", lời giải viết sai chính tả "quỹ chung khoán", câu 1828); lời giải đổi đơn vị "pound" thành "quả" (câu 2253); dùng dấu phẩy thập phân kiểu Việt `$0,50` (câu 5238); câu hỏi thừa ký tự xuống dòng ở cuối (câu 204).
+  - 1/10 câu dịch sai nghĩa làm đề không còn khớp đáp án (câu 839): "one and a half omelets" thành "một nửa trứng trứng", "omelet" thành "trứng trứng". Lời giải của câu này cũng tính sai: ghi "292 + 25 = 317", trong khi 26,5 + 35 + 150 + 55,5 = 267 và 267 + 25 = 292.
+  - Mẫu 10 câu quá nhỏ để ước lượng tỉ lệ lỗi dịch; cần đọc thêm hoặc so khớp tự động theo nghĩa nếu dùng tập này.
 
-Hệ quả: nếu dùng `vi_gsm8k` phải (1) tăng `max_prompt_length` lên khoảng 320 (phủ p95), làm tăng bộ nhớ và thời gian; (2) lọc các câu dài bất thường; (3) không dùng `explanation` làm lời giải mẫu.
+Hệ quả: nếu dùng `vi_gsm8k` phải (1) tăng `max_prompt_length` lên khoảng 320 (phủ p95), làm tăng bộ nhớ và thời gian; (2) lọc các câu dài bất thường; (3) không dùng `explanation` làm lời giải mẫu; (4) chấm điểm bằng đáp án tiếng Anh gốc và chuẩn hóa dấu phẩy thập phân khi trích số.
 
 ---
 
