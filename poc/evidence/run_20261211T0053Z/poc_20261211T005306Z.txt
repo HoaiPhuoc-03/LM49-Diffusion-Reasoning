@@ -1,0 +1,14 @@
+[2026-12-11T00:53:09Z] E1_env: ok (2.76 s)
+[2026-12-11T00:55:24Z] E2a_load: ok (135.14 s)
+[2026-12-11T00:55:55Z] SMOKE generation (dev_index 641):
+
+Alex starts with 600 meters of silk. He gives each of his 5 friends 20 meters of silk, so he gives away a total of \(5 \times 20 = 100\) meters of silk. This leaves him with \(600 - 100 = 500\) meters of silk. Each dress requires 5 meters of silk, so Alex can make \(\frac{500}{5} = 100\) dresses.
+</reasoning>
+
+<answer>
+\boxed{100}
+</answer><|eot_id|><|endoftext|>
+[2026-12-11T01:05:59Z] g128_s64_b32: {"name": "g128_s64_b32", "gen_length": 128, "steps": 64, "block_length": 32, "batch_size": 1, "n_done": 20, "n_correct": 14, "accuracy": 0.7, "accuracy_wilson95": [0.481, 0.8545], "sec_per_q_mean": 30.18, "sec_per_q_median": 30.53, "sec_per_q_max": 31.89, "est_gpu_hours_full_test": 11.06, "truncated_rate": 0.0, "format_fail_rate": 0.4, "stopped_rate": 1.0, "boxed_rate": 1.0, "leftover_masks_total": 0, "mean_effective_gen_tokens": 125.2, "prompt_tokens_max": 210, "logits_finite_after_generation": true, "peak_mem": {"allocated_gb": 5.686, "reserved_gb": 7.028, "max_allocated_gb": 6.116}}
+[2026-12-11T01:30:47Z] g256_s128_b32: {"name": "g256_s128_b32", "gen_length": 256, "steps": 128, "block_length": 32, "batch_size": 1, "n_done": 20, "n_correct": 17, "accuracy": 0.85, "accuracy_wilson95": [0.6396, 0.9476], "sec_per_q_mean": 74.39, "sec_per_q_median": 74.52, "sec_per_q_max": 80.81, "est_gpu_hours_full_test": 27.26, "truncated_rate": 0.0, "format_fail_rate": 0.15, "stopped_rate": 1.0, "boxed_rate": 0.95, "leftover_masks_total": 0, "mean_effective_gen_tokens": 223.2, "prompt_tokens_max": 210, "logits_finite_after_generation": true, "peak_mem": {"allocated_gb": 5.686, "reserved_gb": 8.349, "max_allocated_gb": 6.275}}
+[2026-12-11T01:30:47Z] E3_generation: ok (2123.16 s)
+[2026-12-11T01:30:48Z] E2b_lora: ok (0.61 s)

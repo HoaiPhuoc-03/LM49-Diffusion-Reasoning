@@ -1,0 +1,104 @@
+diff --git a/diffu-grpo/diffu_grpo_config.py b/diffu-grpo/diffu_grpo_config.py
+index a102d1a..7feede3 100644
+--- a/diffu-grpo/diffu_grpo_config.py
++++ b/diffu-grpo/diffu_grpo_config.py
+@@ -385,3 +385,10 @@ class DiffuGRPOConfig(TrainingArguments):
+         default=True,
+         metadata={"help": "Whether to randomly mask tokens."},
+     )
++    logps_chunk_size: Optional[int] = field(
++        default=None,
++        metadata={
++            "help": "Max sequences per forward pass in _get_per_token_logps. None = all at once (original "
++            "behaviour); a small value lowers peak memory when num_iterations * batch is large."
++        },
++    )
+diff --git a/diffu-grpo/diffu_grpo_train.py b/diffu-grpo/diffu_grpo_train.py
+index 65fa30f..71f118c 100644
+--- a/diffu-grpo/diffu_grpo_train.py
++++ b/diffu-grpo/diffu_grpo_train.py
+@@ -75,18 +75,20 @@ def main(grpo_config, model_config):
+     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+ 
+     # 4 bit quantization configuration
++    # fp16 when --fp16 is set (GPUs without native bf16, e.g. T4); bf16 otherwise, as in the original code.
++    compute_dtype = torch.float16 if grpo_config.fp16 else torch.bfloat16
+     bnb_config = BitsAndBytesConfig(
+         load_in_4bit=True,
+         bnb_4bit_use_double_quant=True,
+         bnb_4bit_quant_type="nf4",
+-        bnb_4bit_compute_dtype=torch.bfloat16,
++        bnb_4bit_compute_dtype=compute_dtype,
+     )
+ 
+     # Load model and tokenizer
+     model = AutoModel.from_pretrained(
+         grpo_config.model_path,
+         trust_remote_code=True,
+-        torch_dtype=torch.bfloat16,
++        torch_dtype=compute_dtype,
+         quantization_config=bnb_config,
+     ).to(device)
+ 
+diff --git a/diffu-grpo/diffu_grpo_trainer.py b/diffu-grpo/diffu_grpo_trainer.py
+index 849e789..bbf3f12 100644
+--- a/diffu-grpo/diffu_grpo_trainer.py
++++ b/diffu-grpo/diffu_grpo_trainer.py
+@@ -240,7 +240,8 @@ class DiffuGRPOTrainer(GRPOTrainer):
+             return x
+ 
+     def forward_process(self, batch, prompt_index, mask_id, seed=None):
+-        set_seed(seed)
++        # mask seeds arrive as 0-d tensors; random.seed() rejects tensors on Python >= 3.11
++        set_seed(int(seed))
+         b, l = batch.shape
+         t_p = torch.ones(b, device=batch.device) * self.args.p_mask_prompt
+ 
+@@ -335,28 +336,30 @@ class DiffuGRPOTrainer(GRPOTrainer):
+         perturbed_seq = torch.cat(all_perturbed_seqs, dim=0)  # [num_iterations * batch_size, seq_len]
+         expanded_input = torch.cat(all_expanded_inputs, dim=0)  # [num_iterations * batch_size, seq_len]
+ 
+-        # Get model predictions for the combined batch
+-        logits = self.get_logits(
+-            model, perturbed_seq, prompt_index, self.args.cfg_scale, self.args.mask_id
+-        )  # [num_iterations * batch_size, seq_len, vocab_size]
+-
+-        # Calculate cross-entropy loss for completion tokens only
+-        completion_logits = logits[
+-            :, -logits_to_keep:, :
+-        ]  # [num_iterations * batch_size, logits_to_keep, vocab_size]
+-        completion_targets = expanded_input[
+-            :, -logits_to_keep:
+-        ]  # [num_iterations * batch_size, logits_to_keep]
+-        flat_logits = completion_logits.reshape(-1, completion_logits.size(-1))
+-        flat_targets = completion_targets.reshape(-1)
+-        loss = F.cross_entropy(flat_logits, flat_targets, reduction="none")
++        # Get model predictions in chunks of at most logps_chunk_size sequences (None = one forward pass)
++        total = perturbed_seq.size(0)
++        chunk = getattr(self.args, "logps_chunk_size", None) or total
++        chunk_log_probs = []
++        for start in range(0, total, chunk):
++            logits = self.get_logits(
++                model, perturbed_seq[start : start + chunk], prompt_index, self.args.cfg_scale, self.args.mask_id
++            )  # [chunk, seq_len, vocab_size]
++
++            # Calculate cross-entropy loss for completion tokens only
++            completion_logits = logits[:, -logits_to_keep:, :]  # [chunk, logits_to_keep, vocab_size]
++            completion_targets = expanded_input[start : start + chunk, -logits_to_keep:]  # [chunk, logits_to_keep]
++            flat_logits = completion_logits.reshape(-1, completion_logits.size(-1))
++            flat_targets = completion_targets.reshape(-1)
++            loss = F.cross_entropy(flat_logits, flat_targets, reduction="none")
++            chunk_log_probs.append(-loss.view(-1, logits_to_keep))
++            del logits, completion_logits, flat_logits, loss
+ 
+         # Convert to log probabilities and reshape
+-        completion_log_probs = -loss.view(num_iterations * batch_size, logits_to_keep)
++        completion_log_probs = torch.cat(chunk_log_probs, dim=0)
+         per_token_logps = completion_log_probs.view(num_iterations, batch_size, logits_to_keep)
+ 
+         # Clean up memory
+-        del perturbed_seq, logits, all_perturbed_seqs, all_expanded_inputs
++        del perturbed_seq, chunk_log_probs, all_perturbed_seqs, all_expanded_inputs
+         torch.cuda.empty_cache()
+         per_token_logps = per_token_logps.to(torch.float32)
+         return per_token_logps

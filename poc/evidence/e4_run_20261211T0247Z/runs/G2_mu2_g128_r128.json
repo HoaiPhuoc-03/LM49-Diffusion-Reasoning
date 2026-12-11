@@ -1,0 +1,194 @@
+{
+  "status": "oom",
+  "argv": [
+    "--config",
+    "slurm_scripts/train.yaml",
+    "--model_path",
+    "/root/.cache/huggingface/hub/models--GSAI-ML--LLaDA-8B-Instruct/snapshots/08b83a6feb34df1a6011b80c3c00c7563e963b07",
+    "--dataset",
+    "gsm8k",
+    "--num_generations",
+    "2",
+    "--per_device_train_batch_size",
+    "2",
+    "--generation_batch_size",
+    "2",
+    "--num_iterations",
+    "2",
+    "--gradient_accumulation_steps",
+    "1",
+    "--max_steps",
+    "4",
+    "--max_completion_length",
+    "128",
+    "--diffusion_steps",
+    "64",
+    "--block_length",
+    "32",
+    "--lora_r",
+    "128",
+    "--bf16",
+    "false",
+    "--fp16",
+    "true",
+    "--report_to",
+    "none",
+    "--output_dir",
+    "/kaggle/working/poc_e4/trainer/G2_mu2_g128_r128",
+    "--run_name",
+    "G2_mu2_g128_r128",
+    "--save_strategy",
+    "no",
+    "--logging_steps",
+    "1",
+    "--seed",
+    "42"
+  ],
+  "setup": {
+    "gpu": "Tesla T4",
+    "visible_gpus": 1,
+    "fp16": true,
+    "bf16": false,
+    "num_generations": 2,
+    "num_iterations": 2,
+    "per_device_train_batch_size": 2,
+    "generation_batch_size": 2,
+    "max_completion_length": 128,
+    "diffusion_steps": 64,
+    "block_length": 32,
+    "max_steps": 4,
+    "logps_chunk_size": null,
+    "lora_r": 128,
+    "lora_alpha": 64,
+    "seed": 42,
+    "model_loaded_after_seconds": 22.81,
+    "allocated_after_model_load_gb": 5.284,
+    "trainable_params": 167772160,
+    "trainable_dtypes": [
+      "torch.float32"
+    ],
+    "allocated_after_trainer_init_gb": 5.909
+  },
+  "phases": [
+    {
+      "step": 0,
+      "phase": "generate",
+      "seconds": 47.316,
+      "step_peak_allocated_so_far_gb": 14.003,
+      "allocated_after_gb": 5.921
+    },
+    {
+      "step": 0,
+      "phase": "logps_nograd",
+      "seconds": 1.319,
+      "step_peak_allocated_so_far_gb": 14.003,
+      "allocated_after_gb": 5.921,
+      "output_finite": true
+    },
+    {
+      "step": 0,
+      "phase": "logps_nograd",
+      "seconds": 1.189,
+      "step_peak_allocated_so_far_gb": 14.003,
+      "allocated_after_gb": 5.921,
+      "output_finite": true
+    },
+    {
+      "step": 0,
+      "phase": "logps_grad",
+      "seconds": 0.718,
+      "step_peak_allocated_so_far_gb": 14.003,
+      "allocated_after_gb": 9.574,
+      "output_finite": true
+    },
+    {
+      "step": 0,
+      "phase": "training_step",
+      "seconds": 51.766,
+      "step_peak_allocated_so_far_gb": 14.003,
+      "allocated_after_gb": 6.564,
+      "output_finite": true,
+      "loss": -0.00034107640385627747,
+      "loss_finite": true
+    },
+    {
+      "step": 1,
+      "phase": "logps_grad",
+      "seconds": 0.7,
+      "step_peak_allocated_so_far_gb": 9.932,
+      "allocated_after_gb": 9.595,
+      "output_finite": true
+    },
+    {
+      "step": 1,
+      "phase": "training_step",
+      "seconds": 1.517,
+      "step_peak_allocated_so_far_gb": 9.932,
+      "allocated_after_gb": 6.578,
+      "output_finite": true,
+      "loss": 1.2082979083061218e-05,
+      "loss_finite": true
+    }
+  ],
+  "steps": [
+    {
+      "global_step": 0,
+      "seconds": 51.86,
+      "lr": 0.0,
+      "grad_scale_before": 65536.0,
+      "grad_scale_after": 32768.0,
+      "optimizer_step_was_skipped": true,
+      "lora_max_abs_delta": 0.0,
+      "step_peak_allocated_gb": 14.003,
+      "reserved_gb": 10.129
+    },
+    {
+      "global_step": 1,
+      "seconds": 1.636,
+      "lr": 0.0,
+      "grad_scale_before": 32768.0,
+      "grad_scale_after": 32768.0,
+      "optimizer_step_was_skipped": false,
+      "lora_max_abs_delta": 0.0,
+      "step_peak_allocated_gb": 9.932,
+      "reserved_gb": 10.25
+    }
+  ],
+  "logs": [
+    {
+      "global_step": 1,
+      "loss": -0.0003,
+      "grad_norm": NaN,
+      "learning_rate": 0.0,
+      "completion_length": 128.0,
+      "zero_std_ratio": 0.0,
+      "rewards/xmlcount_reward_func": 0.10050000250339508,
+      "rewards/soft_format_reward_func": 0.5,
+      "rewards/strict_format_reward_func": 0.0,
+      "rewards/int_reward_func": 0.25,
+      "rewards/correctness_reward_func": 1.0,
+      "reward": 1.8504999876022339,
+      "reward_std": 1.7656456232070923,
+      "kl": 0.00015512690879404545,
+      "clip_ratio": 0.0,
+      "epoch": 6.690753378830456e-05
+    },
+    {
+      "global_step": 2,
+      "loss": 0.0,
+      "grad_norm": 2.386974573135376,
+      "learning_rate": 3e-06,
+      "kl": 4.819338209927082e-05,
+      "clip_ratio": 0.0,
+      "epoch": 0.00013381506757660912
+    }
+  ],
+  "wall_seconds": 83.0,
+  "error": "OutOfMemoryError('CUDA out of memory. Tried to allocate 210.00 MiB. GPU 0 has a total capacity of 14.56 GiB of which 144.81 MiB is free. Including non-PyTorch memory, this process has 14.42 GiB memory in use. Of the allocated memory 14.10 GiB is allocated by PyTorch, and 183.21 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)')",
+  "failed_in": [
+    "training_step",
+    "generate"
+  ],
+  "failed_step": 2,
+  "peak_allocated_gb_last_step_or_setup": 14.129
+}

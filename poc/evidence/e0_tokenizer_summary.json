@@ -1,0 +1,502 @@
+{
+  "config": {
+    "seed": 42,
+    "tokenizer_repo": "GSAI-ML/LLaDA-8B-Instruct",
+    "tokenizer_revision": "08b83a6feb34df1a6011b80c3c00c7563e963b07",
+    "tokenizer_files": [
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "special_tokens_map.json"
+    ],
+    "gsm8k_base_url": "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data",
+    "gsm8k_dir": "data/raw/gsm8k",
+    "vi_gsm8k_repo": "hllj/vi_gsm8k",
+    "vi_gsm8k_revision": "ea73073230d47321ee7f3b7e54934b827e13237a",
+    "vi_gsm8k_files": [
+      "vi_train.json",
+      "vi_test.json"
+    ],
+    "midterm_zip": "data/raw/midterm/CV11_Data_batchD_v4.zip",
+    "system_prompt": "\nRespond in the following format:\n<reasoning>\n...\n</reasoning>\n<answer>\n...\n</answer>\n",
+    "max_prompt_length": 200,
+    "n_vi_samples": 10,
+    "vi_len_ratio_flag": 5.0,
+    "top_k_split_chars": 20,
+    "out_dir": "poc/results/e0",
+    "evidence_path": "poc/evidence/e0_tokenizer_summary.json"
+  },
+  "tokenizer": {
+    "vocab_size": 126349,
+    "bos_token": "<|startoftext|>",
+    "eos_token": "<|endoftext|>"
+  },
+  "midterm_han": {
+    "n_labels": 878,
+    "n_label_tokens": 13966,
+    "n_mask": 444,
+    "non_han_label_chars": {},
+    "distinct_chars": 1902,
+    "char_occurrences": 13522,
+    "pct_distinct_single_token": 63.3,
+    "pct_occurrences_single_token": 77.08,
+    "mean_tokens_per_distinct_char": 1.373,
+    "mean_tokens_per_occurrence": 1.23,
+    "max_tokens_per_char": 3,
+    "pct_distinct_roundtrip_mismatch": 0.0,
+    "roundtrip_mismatch_examples": [],
+    "top_split_chars": [
+      {
+        "char": "號",
+        "count": 116,
+        "n_tokens": 2
+      },
+      {
+        "char": "輝",
+        "count": 90,
+        "n_tokens": 2
+      },
+      {
+        "char": "處",
+        "count": 51,
+        "n_tokens": 2
+      },
+      {
+        "char": "國",
+        "count": 42,
+        "n_tokens": 2
+      },
+      {
+        "char": "參",
+        "count": 40,
+        "n_tokens": 2
+      },
+      {
+        "char": "陳",
+        "count": 39,
+        "n_tokens": 2
+      },
+      {
+        "char": "壽",
+        "count": 37,
+        "n_tokens": 2
+      },
+      {
+        "char": "內",
+        "count": 36,
+        "n_tokens": 2
+      },
+      {
+        "char": "監",
+        "count": 34,
+        "n_tokens": 2
+      },
+      {
+        "char": "縣",
+        "count": 34,
+        "n_tokens": 2
+      },
+      {
+        "char": "禮",
+        "count": 33,
+        "n_tokens": 2
+      },
+      {
+        "char": "妣",
+        "count": 32,
+        "n_tokens": 2
+      },
+      {
+        "char": "貳",
+        "count": 31,
+        "n_tokens": 2
+      },
+      {
+        "char": "顯",
+        "count": 27,
+        "n_tokens": 2
+      },
+      {
+        "char": "興",
+        "count": 26,
+        "n_tokens": 2
+      },
+      {
+        "char": "祿",
+        "count": 24,
+        "n_tokens": 2
+      },
+      {
+        "char": "萬",
+        "count": 24,
+        "n_tokens": 2
+      },
+      {
+        "char": "貴",
+        "count": 24,
+        "n_tokens": 2
+      },
+      {
+        "char": "義",
+        "count": 23,
+        "n_tokens": 2
+      },
+      {
+        "char": "鄉",
+        "count": 23,
+        "n_tokens": 2
+      }
+    ],
+    "running_text_tokens_per_han_char": 1.175,
+    "mask_label_token_ids": [
+      33671,
+      12571,
+      60
+    ],
+    "mask_label_tokens": [
+      "[M",
+      "ASK",
+      "]"
+    ],
+    "mask_label_is_single_token": false,
+    "mdm_mask_token_id": 126336
+  },
+  "midterm_reading": {
+    "n_pairs": 903,
+    "n_syllables": 13661,
+    "han_chars_in_pairs": 13572,
+    "tokens_per_syllable": 2.839,
+    "pair_prompt_tokens": {
+      "n": 903,
+      "min": 3,
+      "median": 37,
+      "p95": 159,
+      "max": 1016,
+      "mean": 60.9
+    }
+  },
+  "gsm8k_prompt_tokens": {
+    "train": {
+      "n": 7473,
+      "min": 56,
+      "median": 99,
+      "p95": 144,
+      "max": 263,
+      "mean": 103.3,
+      "limit": 200,
+      "n_over_limit": 11,
+      "pct_over_limit": 0.15,
+      "indices_over_limit": [
+        399,
+        636,
+        839,
+        1202,
+        1647,
+        1764,
+        2161,
+        2345,
+        3331,
+        4670,
+        5918
+      ]
+    },
+    "test": {
+      "n": 1319,
+      "min": 67,
+      "median": 101,
+      "p95": 148,
+      "max": 232,
+      "mean": 105.0,
+      "limit": 200,
+      "n_over_limit": 2,
+      "pct_over_limit": 0.15,
+      "indices_over_limit": [
+        1077,
+        1209
+      ]
+    }
+  },
+  "gsm8k_prompt_example": "<|startoftext|><|start_header_id|>user<|end_header_id|>\n\nRespond in the following format:\n<reasoning>\n...\n</reasoning>\n<answer>\n...\n</answer>\n\n\nNatalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. How many clips did Natalia sell altogether in April and May?<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n",
+  "vi_gsm8k": {
+    "vi_train.json": {
+      "n_rows": 7473,
+      "fields": [
+        "answer",
+        "explanation",
+        "index",
+        "question"
+      ],
+      "n_index_matched_to_english": 7473,
+      "pct_answer_equal_to_english_gold": 100.0,
+      "pct_question_numbers_equal_to_english": 89.09,
+      "len_ratio_flag": 5.0,
+      "n_flagged_too_long": 44,
+      "flagged_too_long": [
+        {
+          "index": 598,
+          "token_ratio": 8.14
+        },
+        {
+          "index": 666,
+          "token_ratio": 5.73
+        },
+        {
+          "index": 813,
+          "token_ratio": 7.88
+        },
+        {
+          "index": 1069,
+          "token_ratio": 9.38
+        },
+        {
+          "index": 1190,
+          "token_ratio": 6.23
+        },
+        {
+          "index": 1368,
+          "token_ratio": 7.81
+        },
+        {
+          "index": 1509,
+          "token_ratio": 8.23
+        },
+        {
+          "index": 1794,
+          "token_ratio": 6.96
+        },
+        {
+          "index": 1940,
+          "token_ratio": 7.15
+        },
+        {
+          "index": 1941,
+          "token_ratio": 6.92
+        },
+        {
+          "index": 2118,
+          "token_ratio": 9.58
+        },
+        {
+          "index": 2175,
+          "token_ratio": 5.46
+        },
+        {
+          "index": 2242,
+          "token_ratio": 7.38
+        },
+        {
+          "index": 2638,
+          "token_ratio": 7.7
+        },
+        {
+          "index": 2650,
+          "token_ratio": 8.97
+        },
+        {
+          "index": 2919,
+          "token_ratio": 11.51
+        },
+        {
+          "index": 3209,
+          "token_ratio": 6.26
+        },
+        {
+          "index": 3391,
+          "token_ratio": 6.31
+        },
+        {
+          "index": 3471,
+          "token_ratio": 7.48
+        },
+        {
+          "index": 3672,
+          "token_ratio": 6.49
+        }
+      ],
+      "question_token_ratio_vi_over_en": {
+        "n": 7473,
+        "min": 0.429,
+        "median": 2.559,
+        "p95": 3.25,
+        "max": 14.48,
+        "mean": 2.6
+      },
+      "vi_question_tokens": {
+        "n": 7473,
+        "min": 15,
+        "median": 142,
+        "p95": 275,
+        "max": 799,
+        "mean": 154.3
+      },
+      "vi_prompt_tokens_d1_template": {
+        "n": 7473,
+        "min": 59,
+        "median": 186,
+        "p95": 319,
+        "max": 843,
+        "mean": 198.3,
+        "limit": 200,
+        "n_over_limit": 3037,
+        "pct_over_limit": 40.64
+      }
+    },
+    "vi_test.json": {
+      "n_rows": 1319,
+      "fields": [
+        "answer",
+        "explanation",
+        "index",
+        "question"
+      ],
+      "n_index_matched_to_english": 1319,
+      "pct_answer_equal_to_english_gold": 100.0,
+      "pct_question_numbers_equal_to_english": 89.08,
+      "len_ratio_flag": 5.0,
+      "n_flagged_too_long": 8,
+      "flagged_too_long": [
+        {
+          "index": 18,
+          "token_ratio": 12.7
+        },
+        {
+          "index": 218,
+          "token_ratio": 8.9
+        },
+        {
+          "index": 395,
+          "token_ratio": 6.48
+        },
+        {
+          "index": 503,
+          "token_ratio": 199.74
+        },
+        {
+          "index": 535,
+          "token_ratio": 8.97
+        },
+        {
+          "index": 674,
+          "token_ratio": 7.05
+        },
+        {
+          "index": 732,
+          "token_ratio": 6.98
+        },
+        {
+          "index": 748,
+          "token_ratio": 7.22
+        }
+      ],
+      "question_token_ratio_vi_over_en": {
+        "n": 1319,
+        "min": 0.392,
+        "median": 2.566,
+        "p95": 3.294,
+        "max": 199.744,
+        "mean": 2.8
+      },
+      "vi_question_tokens": {
+        "n": 1319,
+        "min": 18,
+        "median": 147,
+        "p95": 287,
+        "max": 8589,
+        "mean": 165.9
+      },
+      "vi_prompt_tokens_d1_template": {
+        "n": 1319,
+        "min": 62,
+        "median": 191,
+        "p95": 331,
+        "max": 8633,
+        "mean": 209.9,
+        "limit": 200,
+        "n_over_limit": 583,
+        "pct_over_limit": 44.2
+      }
+    },
+    "samples_for_reading": [
+      {
+        "index": 204,
+        "vi_question": "Jack có một chồng sách dày 12 inch. Anh ta biết từ kinh nghiệm rằng 80 trang dày 1 inch. Nếu anh ta có 6 quyển sách, trung bình mỗi quyển có bao nhiêu trang? \n\n",
+        "vi_explanation": "Có tổng cộng 960 trang vì 80 x 12 = 960\nMỗi cuốn sách có 160 trang vì 960 / 6 = 160",
+        "vi_answer": "160",
+        "en_question": "Jack has a stack of books that is 12 inches thick. He knows from experience that 80 pages is one inch thick. If he has 6 books, how many pages is each one on average?",
+        "en_gold": "160"
+      },
+      {
+        "index": 839,
+        "vi_question": "Câu lạc bộ Rotary đang tổ chức Sáng trứng năm thường niên để quyên góp tiền, với vé được bán trước. Các vé có giá khác nhau, cho trẻ em nhỏ, trẻ em lớn, người lớn và người cao tuổi. Năm nay, họ đã bán được 53 vé trẻ em nhỏ, 35 vé trẻ em lớn, 75 vé người lớn và 37 vé người cao tuổi. Để tính toán số trứng cần mua, câu lạc bộ ước tính rằng trẻ em nhỏ có thể ăn một nửa trứng trứng, trẻ em lớn có thể ăn một trứng trứng, người lớn sẽ ăn hai trứng trứng và người cao tuổi sẽ ăn một nửa trứng trứng. Chỉ để an toàn, họ mua đủ trứng để làm thêm 25 chiếc trứng trứng. Nếu họ sử dụng 2 quả trứng cho mỗi chiếc trứng trứng, họ sẽ cần mua bao nhiêu quả trứng?",
+        "vi_explanation": "Họ sẽ cần khoảng 26.5 chiếc trứng ốp-lết cho trẻ nhỏ.\nHọ sẽ cần khoảng 35 chiếc trứng ốp-lết cho trẻ lớn.\nHọ sẽ cần khoảng 150 chiếc trứng ốp-lết cho người lớn.\nVà họ sẽ cần khoảng 55.5 chiếc trứng ốp-lết cho người cao tuổi.\nCộng với 25 chiếc trứng ốp-lết dư phòng, họ sẽ cần đủ trứng cho 292 + 25 = 317 chiếc trứng ốp-lết.\nVì vậy, họ sẽ cần 584 trứng (2 * 292) để đáp ứng nhu cầu.",
+        "vi_answer": "584",
+        "en_question": "The Rotary Club is holding its annual fundraising Omelet Breakfast, with tickets sold in advance. The tickets come in different price levels, for young children, older children, adults, and seniors. This year they sold 53 small children tickets, 35 older children tickets, 75 adult tickets, and 37 senior tickets. To figure out how many eggs they need to buy, the club estimates that small children can eat a half omelet, older children can eat a whole omelet, adults will eat two omelets, and seniors will eat one and a half omelets. Just to be on the safe side, they get enough eggs to make 25 extra omelets. If they use 2 eggs for each omelet, how many eggs will they need to buy?",
+        "en_gold": "584"
+      },
+      {
+        "index": 912,
+        "vi_question": "Betty hái được 16 quả dâu tây. Matthew hái được nhiều hơn Betty là 20 quả và gấp đôi số quả dâu tây của Natalie. Họ sử dụng quả dâu tây để làm mứt. Một lọ mứt sử dụng 7 quả dâu tây và họ bán mỗi lọ với giá $4. Họ có thể kiếm được bao nhiêu tiền từ những quả dâu tây họ hái được?",
+        "vi_explanation": "Matthew hái được 16 + 20 = 36 quả dâu tây.\nNatalie hái được 36/2 = 18 quả dâu tây.\nTổng cộng, họ có 16 + 36 + 18 = 70 quả dâu tây.\nHọ có thể làm được 70/7 = 10 lọ dâu tây.\nHọ kiếm được 10 x $4 = $40 từ những quả dâu tây họ hái được.",
+        "vi_answer": "40",
+        "en_question": "Betty picked 16 strawberries. Matthew picked 20 more strawberries than Betty and twice as many as Natalie. They used their strawberries to make jam. One jar of jam used 7 strawberries and they sold each jar at $4. How much money were they able to make from the strawberries they picked?",
+        "en_gold": "40"
+      },
+      {
+        "index": 1143,
+        "vi_question": "Giá mua một đồ chơi gỗ tại cửa hàng mới Craftee And Best là $20, và giá mua một cái mũ là $10. Nếu Kendra đến cửa hàng với một tờ tiền $100 và mua hai đồ chơi gỗ và ba cái mũ, tính số tiền thừa mà cô ấy nhận được.",
+        "vi_explanation": "Khi Kendra mua 2 đồ chơi, cô ấy trả 2*$20 = $40. Vì giá của một chiếc mũ là $10, khi Kendra mua 3 chiếc mũ, cô ấy trả 3*$10 = $30. Tổng chi phí cho các chiếc mũ và đồ chơi gỗ Kendra mua là $40+$30 = $70. Từ tờ tiền $100, Kendra nhận lại tiền thừa trị giá $100-$70 =$30.",
+        "vi_answer": "30",
+        "en_question": "The price of buying a wooden toy at the new Craftee And Best store is $20, and the cost of buying a hat is $10. If Kendra went to the shop with a $100 bill and bought two wooden toys and three hats, calculate the change she received.",
+        "en_gold": "30"
+      },
+      {
+        "index": 1828,
+        "vi_question": "Joseph đầu tư $1000 vào một quỹ đầu tư đa dạng. Quỹ hứa hẹn lãi suất hàng năm là 10%. Nếu anh ta gửi thêm $100 mỗi tháng vào tài khoản để thêm vào khoản đầu tư ban đầu của mình là $1000, anh ta sẽ có bao nhiêu tiền trong quỹ sau hai năm?",
+        "vi_explanation": "Trong năm đầu tiên, Joseph sẽ đầu tư $1000 + ($100 * 12) = $2200.\nLãi suất tính cho năm đầu tiên sẽ là $2200 * 10% = $220.\nTổng giá trị của khoản đầu tư cho năm đầu tiên sẽ là $2200 + $220 = $2420.\nTrong năm thứ hai, tổng số tiền đầu tư sẽ là $2420 + ($100 * 12) = $3620.\nLãi suất tính sau hai năm sẽ là $3620 * 10% = $362.\nDo đó, khoản đầu tư của Joseph trong quỹ chung khoán sẽ có giá trị là $3620 + $362 = $3982.",
+        "vi_answer": "3982",
+        "en_question": "Joseph invested $1000 into a hedge fund. The fund promised a yearly interest rate of 10%. If he deposited an additional $100 every month into the account to add to his initial investment of $1000, how much money will he have in the fund after two years?",
+        "en_gold": "3982"
+      },
+      {
+        "index": 2006,
+        "vi_question": "Aaron đóng phí thành viên hội đồng bảo hiểm của mình hàng năm. Phí thành viên tăng lên mỗi năm $10. Nếu anh ta trả $80 vào năm đầu tiên, thì phí thành viên của anh ta trong năm thứ sáu là bao nhiêu, tính bằng đô la?",
+        "vi_explanation": "Năm thứ 2, anh ta trả 80+10=$90.\nNăm thứ 3, anh ta trả 90+10=$100.\nNăm thứ 4, anh ta trả 100+10=$110.\nNăm thứ 5, anh ta trả 110+10=$120.\nNăm thứ 6, anh ta trả 120+10=$130.",
+        "vi_answer": "130",
+        "en_question": "Aaron pays his actuary membership fees each year. The membership fee increases yearly by $10. If he pays $80 in the first year, how much does his membership cost, in dollars, in the sixth year?",
+        "en_gold": "130"
+      },
+      {
+        "index": 2253,
+        "vi_question": "Ines có $20 trong ví của cô ấy. Cô ấy mua 3 pound đào, giá $2 mỗi pound tại chợ nông sản địa phương. Cô ấy còn lại bao nhiêu tiền?",
+        "vi_explanation": "Ines đã mua 3 pound đào với giá 3 quả đào * $2/quả = $6.\nInes còn lại $14 sau khi trừ đi $6.",
+        "vi_answer": "14",
+        "en_question": "Ines had $20 in her purse. She bought 3 pounds of peaches, which are $2 per pound at the local farmers’ market. How much did she have left?",
+        "en_gold": "14"
+      },
+      {
+        "index": 5238,
+        "vi_question": "Với mỗi 12 lon nhôm tái chế, bạn nhận được $0,50 và với mỗi 5 kg báo, bạn nhận được $1,50. Nếu gia đình bạn thu thập được 144 lon và 20 kg báo, bạn sẽ nhận được bao nhiêu tiền?",
+        "vi_explanation": "Có 12 bộ 12 lon đồ hộp mà gia đình đã thu thập được.\nVì vậy, gia đình sẽ nhận được $6 cho các lon đồ hộp.\nCó 4 bộ 5 kg giấy báo mà gia đình đã thu thập được.\nVì vậy, gia đình sẽ nhận được $6 cho giấy báo.\nDo đó, gia đình sẽ nhận được tổng cộng $12.",
+        "vi_answer": "12",
+        "en_question": "For every 12 cans you recycle, you receive $0.50, and for every 5 kilograms of newspapers, you receive $1.50. If your family collected 144 cans and 20 kilograms of newspapers, how much money would you receive?",
+        "en_gold": "12"
+      },
+      {
+        "index": 6033,
+        "vi_question": "James đang cố gắng tạo ra một giống mèo con mới có đuôi dài hơn bình thường. Mỗi thế hệ mèo con mà anh ta lai tạo có đuôi dài hơn 25% so với thế hệ trước đó. Nếu thế hệ đầu tiên có đuôi dài 16 cm, thì độ dài đuôi của thế hệ thứ ba là bao nhiêu?",
+        "vi_explanation": "Đầu tiên tìm độ dài đuôi của thế hệ thứ hai dài hơn bao nhiêu: 25% * 16 cm = 4 cm. Sau đó thêm độ dài đó vào độ dài đuôi của thế hệ đầu tiên để tìm độ dài đuôi của thế hệ thứ hai: 4 cm + 16 cm = 20 cm. Tiếp theo tìm độ dài đuôi của thế hệ thứ ba dài hơn bao nhiêu: 25% * 20 cm = 5 cm. Sau đó thêm độ dài đó vào độ dài đuôi của thế hệ thứ hai để tìm độ dài đuôi của thế hệ thứ ba: 5 cm + 20 cm = 25 cm.",
+        "vi_answer": "25",
+        "en_question": "James is trying to create a new breed of kittens with extra-long tails. Each generation of kittens he breeds has a tail 25% longer than the last generation. If the first generation has tails 16 cm long, how long are the third generation's tails?",
+        "en_gold": "25"
+      },
+      {
+        "index": 6074,
+        "vi_question": "James đổ toàn bộ bộ sưu tập 500 chiếc Lego của mình lên sàn và bắt đầu xây dựng một lâu đài từ chúng. Anh ta sử dụng một nửa số chiếc Lego trước khi hoàn thành và được bảo đặt lại phần còn lại. Anh ta đặt tất cả các chiếc Lego còn lại trở lại hộp chúng đến từ, ngoại trừ 5 chiếc bị mất mà anh ta không thể tìm thấy. Có bao nhiêu chiếc Lego trong hộp cuối cùng?",
+        "vi_explanation": "James bắt đầu với 500 khối Lego và sử dụng một nửa số đó, để lại 500/2 = 250 khối Lego không sử dụng.\nAnh ấy để những khối Lego không sử dụng đó đi nhưng vì thiếu 5 khối nên anh ấy chỉ để lại 245 khối Lego.",
+        "vi_answer": "245",
+        "en_question": "James dumps his whole collection of 500 Legos on the floor and starts building a castle out of them.  He uses half the pieces before finishing and is told to put the rest away.  He puts all of the leftover pieces back in the box they came from, except for 5 missing pieces that he can't find.  How many Legos are in the box at the end?",
+        "en_gold": "245"
+      }
+    ]
+  },
+  "wall_seconds": 8.56
+}

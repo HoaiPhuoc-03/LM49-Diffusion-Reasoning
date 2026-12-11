@@ -1,0 +1,8 @@
+[2026-12-11T02:48:46Z] model ready in 59.7 s: /root/.cache/huggingface/hub/models--GSAI-ML--LLaDA-8B-Instruct/snapshots/08b83a6feb34df1a6011b80c3c00c7563e963b07
+[2026-12-11T02:48:46Z] start G2_mu2_g128_r32
+[2026-12-11T02:51:52Z] G2_mu2_g128_r32: status=ok real_update=True failed_in=None seconds=186.4
+[2026-12-11T02:51:52Z] start G2_mu2_g128_r128
+[2026-12-11T02:53:31Z] G2_mu2_g128_r128: status=oom real_update=False failed_in=['training_step', 'generate'] seconds=98.6
+[2026-12-11T02:53:31Z] start G4_mu2_g128_r32
+[2026-12-11T02:54:11Z] G4_mu2_g128_r32: status=oom real_update=False failed_in=['training_step', 'generate'] seconds=40.4
+[2026-12-11T02:54:11Z] first OOM at r=32 (G4_mu2_g128_r32): larger configs are skipped
