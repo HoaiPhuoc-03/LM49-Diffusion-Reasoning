@@ -3,8 +3,9 @@
 **Owner:** Phong  
 **Phase:** GĐ1 – Research & Design  
 **Branch:** `phong/research/padre-review`  
-**Primary Reference:** Shiv Shankar (2026), *PADRE: Pseudo-Likelihood Training for Reasoning Diffusion Language Models* (EACL 2026, pp. 5514–5529), [2026.eacl-long.257.pdf](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/docs/2026.eacl-long.257.pdf).  
-**Related Files:** [padre_poc.py](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/poc/scripts/padre_poc.py), [test_padre_poc.py](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/poc/scripts/test_padre_poc.py).
+**Primary Reference:** Shiv Shankar (2026), *PADRE: Pseudo-Likelihood Training for Reasoning Diffusion Language Models* (EACL 2026, pp. 5514–5529), [2026.eacl-long.257.pdf](https://aclanthology.org/2026.eacl-long.257.pdf).
+
+**Related Files:** [padre_poc.py](scripts/padre_poc.py), [test_padre_poc.py](scripts/test_padre_poc.py).
 
 ## 1. Execution Environment
 

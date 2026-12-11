@@ -4,7 +4,7 @@
 **Giai đoạn:** GĐ1 – Nghiên cứu và Thiết kế (Đề tài LM49)  
 **Branch:** `phong/research/padre-review`  
 **Nguồn chính:** Shiv Shankar (2026), *PADRE: Pseudo-Likelihood Training for Reasoning Diffusion Language Models*, Proceedings of the 19th Conference of the European Chapter of the Association for Computational Linguistics (EACL 2026), Volume 1: Long Papers, trang 5514–5529  
-**Tài liệu kiểm chứng PoC kèm theo:** [padre_poc.py](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/poc/scripts/padre_poc.py), [test_padre_poc.py](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/poc/scripts/test_padre_poc.py), [PADRE_POC_EVIDENCE.md](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/poc/PADRE_POC_EVIDENCE.md).
+**Tài liệu kiểm chứng PoC kèm theo:** [padre_poc.py](../../poc/scripts/padre_poc.py), [test_padre_poc.py](../../poc/scripts/test_padre_poc.py), [PADRE_POC_EVIDENCE.md](../../poc/PADRE_POC_EVIDENCE.md).
 
 > [!NOTE]
 > **Nguyên tắc giới hạn tri thức:** Toàn bộ cơ sở lý thuyết, công thức, mô hình, tập dữ liệu, baseline, siêu tham số, phần cứng, kết quả, hạn chế và trích dẫn trong tài liệu này chỉ sử dụng thông tin được trình bày trực tiếp trong bài báo PADRE (Shankar, 2026) và các công trình được bài báo trích dẫn (trang 5522–5524). Các chi tiết bài báo không công bố trực tiếp (ví dụ: giá trị cụ thể của $G$, $\beta$, $\epsilon$, batch size, kích thước block $K$, việc dùng full fine-tuning hay LoRA, hoặc các ô `N/A` ở Table 1) được ghi rõ là không được nêu trong bài báo (hoặc kế thừa từ cấu hình của Zhao et al., 2025).
@@ -395,7 +395,7 @@ Vì nhóm LM49 hướng tới giải quyết bài toán huấn luyện dLLM cho 
 
 ### C.5. Kết quả kiểm chứng công thức bằng PoC nhỏ
 
-Để kiểm chứng độc lập các công thức toán học và cơ chế triển khai của PADRE trước khi bước vào GĐ2, nhóm đã xây dựng bộ PoC tự chứa bằng PyTorch trên CPU tại [padre_poc.py](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/poc/scripts/padre_poc.py) cùng 19 ca kiểm thử `pytest` tại [test_padre_poc.py](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/poc/scripts/test_padre_poc.py) (chi tiết đầy đủ tại [PADRE_POC_EVIDENCE.md](file:///d:/Downloads/Personal%20Flies/School/NM_XLNNTN/Project_CK/LM49-Diffusion-Reasoning/poc/PADRE_POC_EVIDENCE.md)). Các kết quả thực đo sau khi chạy `python poc/scripts/padre_poc.py` và `python -m pytest -v poc/scripts/test_padre_poc.py` (`19 passed in 9.14s`, `seed=42`, `PyTorch 2.15.0+cpu`):
+Để kiểm chứng độc lập các công thức toán học và cơ chế triển khai của PADRE trước khi bước vào GĐ2, nhóm đã xây dựng bộ PoC tự chứa bằng PyTorch trên CPU tại [padre_poc.py](../../poc/scripts/padre_poc.py) cùng 19 ca kiểm thử `pytest` tại [test_padre_poc.py](../../poc/scripts/test_padre_poc.py) (chi tiết đầy đủ tại [PADRE_POC_EVIDENCE.md](../../poc/PADRE_POC_EVIDENCE.md)). Các kết quả thực đo sau khi chạy `python poc/scripts/padre_poc.py` và `python -m pytest -v poc/scripts/test_padre_poc.py` (`19 passed in 9.14s`, `seed=42`, `PyTorch 2.15.0+cpu`):
 
 1. **Kiểm chứng toán học chính xác trên không gian rời rạc ($\mathcal{V}^L$, $V=3, L=3, \beta=0.5$):**
    - Đồng nhất thức RLHF $\leftrightarrow D_{\text{KL}}(\pi_\theta \parallel q)$ (Eqs. 28–30): sai lệch tối đa **`1.180e-16`**.

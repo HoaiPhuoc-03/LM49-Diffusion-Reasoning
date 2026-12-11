@@ -6,7 +6,7 @@ Natural Language Processing final project at the University of Science, VNU-HCM 
 
 **Topic LM49** investigates how pseudo-likelihood functions can be used to train diffusion language models for reasoning. These models generate an answer through multiple denoising steps, which makes the probability of the complete answer expensive to compute. Pseudo-likelihood uses the probability of each token conditioned on the rest of the answer to build a training objective.
 
-The project aims to define a reasoning task, check whether a candidate method is feasible with the available compute, and compare it with a baseline. Evaluation will include both quantitative results and an analysis of correct and incorrect answers.
+We will compare sampled-position PKL and adapted diffu-GRPO on GSM8K, starting from LLaDA-8B-Instruct. We will evaluate both training methods against the initial checkpoint and report answer accuracy, training time, peak GPU memory and error patterns.
 
 ## Reference paper
 
@@ -30,4 +30,4 @@ See [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md) for details.
 - [`experiments/`](experiments/) holds experiment configurations and run instructions.
 - [`report/`](report/) holds the final academic report.
 
-**Current status** · Project initialization. Model, dataset, and baseline selection will take place during Research & Design.
+**Current status** · The team agreed on the [Master Design](docs/phase_1/06_MASTER_DESIGN.md) on 12 December 2026, completing [Phase 1](docs/phase_1/README.md). Phase 2 starts with a sampled PKL training check on a T4 GPU (E5). The team will use the measured runtime and available GPU hours to set the experiment size.

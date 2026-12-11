@@ -2,11 +2,11 @@
 
 **Phụ trách** · Phước
 
-**Trạng thái** · Bản thiết kế để nhóm review trước GĐ2
+**Trạng thái** · Cả bốn thành viên đã thống nhất thiết kế ngày 12/12/2026. GĐ1 hoàn thành.
 
 LM49 sẽ khảo sát hậu huấn luyện LLaDA-8B-Instruct bằng sampled-position PKL trên GSM8K tiếng Anh. Thiết kế dùng checkpoint ban đầu làm mốc và adapted diffu-GRPO làm đối chứng hậu huấn luyện. Cả ba checkpoint được đánh giá trên cùng câu hỏi với cùng cách sinh và chấm đáp án.
 
-| Hạng mục còn mở | Trạng thái | Quyết định phụ thuộc |
+| Hạng mục | Kết quả đến cuối GĐ1 | Việc cần làm trong GĐ2 |
 | --- | --- | --- |
 | **E5** | **Đang chờ kiểm chứng** | Xác nhận sampled PKL cập nhật được LoRA trên LLaDA-8B trong giới hạn GPU. Chốt cấu hình huấn luyện từ số đo này. |
 | **Reward và evaluator** | **Đã kiểm tra trên 40 lời giải E3 bằng CPU** | Reward và evaluator khớp với đối chiếu thủ công trên 40/40 mẫu. Còn cần kiểm tra reward trong bước cập nhật E5. |
@@ -26,7 +26,7 @@ LM49 sẽ khảo sát hậu huấn luyện LLaDA-8B-Instruct bằng sampled-posi
 | --- | --- |
 | **Phước** | Task A xác định ba câu hỏi nghiên cứu. Task B đưa ra sampled-position PKL, đối chứng mean-field, objective với snapshot tại rollout và các tiêu chí E5. [Task A][task-a] · [Task B][task-b] |
 | **Phong** | PoC báo cáo 19 kiểm thử CPU đạt. Mặt nạ ghép nhiều vị trí cho kết quả gần khớp với cách che từng token trên Transformer một tầng và có sai lệch trên hai tầng. Thiết kế chọn các đầu vào che từng token tường minh. PoC đã thử cập nhật trên mô hình nhỏ. [Phân tích PADRE][phong-review] · [Bằng chứng PoC][phong-poc] |
-| **Kiệt** | Khảo sát đề xuất diffu-GRPO làm đối chứng có huấn luyện. Evaluator đã qua 6 unit test và 3 mẫu tổng hợp. Dùng Numeric Exact Match và parse rate làm độ đo. Cần thử bộ chấm trên đầu ra model thật. [Related Work][kiet-review] · [Bằng chứng evaluator][kiet-poc] |
+| **Kiệt** | Khảo sát đề xuất diffu-GRPO làm đối chứng có huấn luyện. Evaluator đã qua 6 unit test và 3 mẫu tổng hợp. Dùng Numeric Exact Match và parse rate làm độ đo. Bộ chấm dùng chung đã được đối chiếu trên 40 lời giải E3 ở mục 5. [Related Work][kiet-review] · [Bằng chứng evaluator][kiet-poc] |
 | **Thi** | E2–E3 đã load LLaDA-8B và sinh lời giải trên T4. E4 đã cập nhật LoRA bằng diffu-GRPO. Với rank 32, hai lần cập nhật mỗi rollout và sinh từng lời giải, cấu hình `G=2`, 128 token đạt đỉnh 9,59 GiB. Cấu hình `G=4`, 128 token đạt 12,89 GiB. Kết quả này dùng để chọn cấu hình khởi đầu cho E5. [Khảo sát kỹ thuật][thi-survey] · [Báo cáo khả thi, mục 3–5][thi-report] |
 
 Phạm vi tối thiểu gồm một model, một benchmark toán và hai estimator dùng chung pipeline. PKL-U là phương án dự phòng nếu sampled PKL vượt tài nguyên và phép đo trên cấu hình tương đương cho thấy PKL-U có lợi. PKL+, PKL-T, masked SFT bổ sung và các benchmark khác thuộc phạm vi mở rộng. Tiếng Việt và dữ liệu giữa kỳ đã được khảo sát. Theo E0 của Thi, 40,6% prompt train của `vi_gsm8k` vượt 200 token, so với 0,15% của GSM8K tiếng Anh trong thiết lập khảo sát. [Báo cáo khả thi, mục 0 và 5][thi-report]
@@ -97,7 +97,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 poc/scripts/audit_e3_math.py
 ```
 
-**E5 — Đang chờ kiểm chứng.** Cần chạy sampled PKL trên LLaDA-8B để xác nhận bộ chấm tạo đúng reward cho rollout và reward đi qua advantage, loss và bước cập nhật LoRA. Dùng 1 T4 với NF4 4-bit, FP16 và LoRA rank 32. Cấu hình khởi đầu dùng `G=2`, `K=1`, `μ=2`, sinh từng lời giải, tối đa 128 token, 64 bước khử nhiễu và block 32. Đây là cấu hình smoke test dựa trên E4. Dùng các prompt dev đã lưu và ghi cả các nhóm reward đồng nhất. [Cấu hình và kết quả E4][thi-e4]
+**E5 — Đang chờ kiểm chứng trong lượt chạy đầu GĐ2.** Cần chạy sampled PKL trên LLaDA-8B để xác nhận bộ chấm tạo đúng reward cho rollout và reward đi qua advantage, loss và bước cập nhật LoRA. Dùng 1 T4 với NF4 4-bit, FP16 và LoRA rank 32. Cấu hình khởi đầu dùng `G=2`, `K=1`, `μ=2`, sinh từng lời giải, tối đa 128 token, 64 bước khử nhiễu và block 32. Đây là cấu hình smoke test dựa trên E4. Dùng các prompt dev đã lưu và ghi cả các nhóm reward đồng nhất. [Cấu hình và kết quả E4][thi-e4]
 
 | Kiểm tra | Điều kiện đạt |
 | --- | --- |
@@ -127,7 +127,7 @@ Chọn cấu hình và checkpoint bằng dev. Trước khi đánh giá cuối, c
 | Đánh giá nhất quán | Bảng Numeric Exact Match với mẫu số là toàn bộ ID test, parse rate và điểm theo từng ID. Completion rỗng hoặc parse lỗi được tính sai. Ghi phạm vi test và số seed thực tế. |
 | Phân tích định tính | Ví dụ ghép theo cùng ID cho các nhóm lỗi được sửa, lỗi còn lại và lỗi mới. Tách lỗi trích đáp án, lỗi định dạng, lỗi do giới hạn độ dài và lỗi suy luận hoặc tính toán. |
 
-Lưu tài liệu kỹ thuật, mã và cấu hình trên GitHub. Lưu dữ liệu, checkpoint và kết quả lớn trên Drive nhóm. Trước GĐ2, cả bốn thành viên review Master Design và điền quyết định về cấu hình huấn luyện, kết quả kiểm tra bộ chấm và số giờ GPU thực tế. Mức thay đổi Numeric Exact Match là kết quả cần đo của LM49. Tiêu chí nghiệm thu là phép so sánh có thể tái lập và có đủ bằng chứng cho kết luận được đưa ra.
+Lưu tài liệu kỹ thuật, mã và cấu hình trên GitHub. Lưu dữ liệu, checkpoint và kết quả lớn trên Drive nhóm. Trong lượt thử đầu GĐ2, nhóm thực hiện E5, đo thời gian và VRAM rồi chọn quy mô huấn luyện và đánh giá theo số giờ GPU thực tế. Mức thay đổi Numeric Exact Match là kết quả cần đo của LM49. Tiêu chí nghiệm thu là phép so sánh có thể tái lập và có đủ bằng chứng cho kết luận được đưa ra.
 
 [task-a]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/228dbe1ea9dff6ae0f21037c5056035e8396b924/docs/phase_1/01_PROBLEM_DEFINITION.md
 [task-b]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/228dbe1ea9dff6ae0f21037c5056035e8396b924/docs/phase_1/04_SOLUTION_DESIGN.md
