@@ -1,0 +1,21 @@
+{
+  "_comment": "E0 (CPU) config for poc/scripts/check_tokenizer_coverage.py. Paths are relative to the repo root.",
+  "seed": 42,
+  "tokenizer_repo": "GSAI-ML/LLaDA-8B-Instruct",
+  "tokenizer_revision": "08b83a6feb34df1a6011b80c3c00c7563e963b07",
+  "tokenizer_files": ["tokenizer.json", "tokenizer_config.json", "special_tokens_map.json"],
+  "gsm8k_base_url": "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data",
+  "gsm8k_dir": "data/raw/gsm8k",
+  "vi_gsm8k_repo": "hllj/vi_gsm8k",
+  "vi_gsm8k_revision": "ea73073230d47321ee7f3b7e54934b827e13237a",
+  "vi_gsm8k_files": ["vi_train.json", "vi_test.json"],
+  "midterm_zip": "data/raw/midterm/CV11_Data_batchD_v4.zip",
+  "_system_prompt_source": "d1 diffu-grpo/data_utils.py SYSTEM_PROMPT (dllm-reasoning/d1, commit faf85d6, Apache-2.0)",
+  "system_prompt": "\nRespond in the following format:\n<reasoning>\n...\n</reasoning>\n<answer>\n...\n</answer>\n",
+  "max_prompt_length": 200,
+  "n_vi_samples": 10,
+  "vi_len_ratio_flag": 5.0,
+  "top_k_split_chars": 20,
+  "out_dir": "poc/results/e0",
+  "evidence_path": "poc/evidence/e0_tokenizer_summary.json"
+}

@@ -1,1 +1,5 @@
 # Runtime dependencies will be added after the Phase 1 technical survey.
+
+# CPU PoC E0 (poc/scripts/check_tokenizer_coverage.py); versions used on 2026-12-11
+huggingface_hub==2.6.0
+tokenizers==0.23.3
