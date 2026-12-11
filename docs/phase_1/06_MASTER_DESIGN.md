@@ -9,7 +9,7 @@ LM49 sẽ khảo sát hậu huấn luyện LLaDA-8B-Instruct bằng sampled-posi
 | Hạng mục còn mở | Trạng thái | Quyết định phụ thuộc |
 | --- | --- | --- |
 | **E5** | **Đang chờ kiểm chứng** | Xác nhận sampled PKL cập nhật được LoRA trên LLaDA-8B trong giới hạn GPU. Chốt cấu hình huấn luyện từ số đo này. |
-| **Reward và evaluator** | **Cần kiểm tra tích hợp** | Đối chiếu bộ chấm với lời giải E3 và xác nhận reward được dùng đúng trong bước cập nhật E5. |
+| **Reward và evaluator** | **Đã kiểm tra trên 40 lời giải E3 bằng CPU** | Reward và evaluator khớp với đối chiếu thủ công trên 40/40 mẫu. Còn cần kiểm tra reward trong bước cập nhật E5. |
 | **Ngân sách GPU của nhóm** | **Chưa chốt** | Chốt số prompt huấn luyện, số bước cập nhật, số câu test và các lượt thử bổ sung. |
 
 ## 1. Bài toán và căn cứ lựa chọn
@@ -80,11 +80,24 @@ Objective của LM49 dựa trên Task B. Mẫu số của ratio là xác suất 
 
 ## 5. Kiểm tra reward và E5
 
-**Reward và evaluator — Cần kiểm tra tích hợp.** Dùng chung hàm chuẩn hóa giá trị số cho reward và evaluator. Parser của gold đọc phần sau `####`. Parser của prediction chỉ đọc completion và kiểm tra phần đáp án được đánh dấu bằng thẻ `<answer>`, `\boxed{...}` hoặc nhãn đáp án cuối. Dòng số đứng riêng ở cuối là phương án dự phòng. Các định dạng cùng chỉ một giá trị được chấm như nhau. Phần đáp án rỗng, mâu thuẫn hoặc không hợp lệ được ghi là parse lỗi. Gắn cờ lỗi định dạng riêng và chỉ dùng độ đúng làm reward cho cấu hình thử.
+**Reward và evaluator — Đã kiểm tra trên CPU với 40 lời giải E3.** [Bộ chấm dùng chung][shared-scorer] đọc gold từ phần sau `####` và trích đáp án dự đoán từ completion. Bộ chấm hỗ trợ thẻ `<answer>`, `\boxed{...}`, nhãn đáp án cuối và dòng số đứng riêng ở cuối. Hai cách viết cùng giá trị số được chấm như nhau. Đáp án rỗng, mâu thuẫn hoặc không hợp lệ nhận reward 0 và vẫn nằm trong mẫu số tính accuracy.
 
-Đối chiếu thủ công đáp án và trạng thái parse trên 40 lời giải của lượt E3 chính. Kiểm tra riêng mẫu dev 6404 có thẻ `<answer>` chứa số 10, cùng các ca số âm, dấu phân cách hàng nghìn, phân số tương đương số thập phân, thiếu thẻ, nhiều đáp án xung đột và completion trống. Xác nhận cùng completion và gold cho cùng nhãn đúng/sai trong cả reward lẫn evaluator. [Parser của Kiệt][kiet-parser] · [Lời giải E3, cấu hình 256 token][thi-e3]
+Đợt kiểm tra dùng 20 câu dev với hai cấu hình sinh. Đáp án model được đối chiếu thủ công với [bảng đáp án đã rà][e3-manual] và gold ghi trong snapshot E3 của Thi. Reward và evaluator khớp với đối chiếu thủ công ở **40/40 lời giải**. Riêng mẫu `g256:6404` có đáp án `<answer>10</answer>`, bộ chấm chuẩn hóa thành `10` và trả reward `1`. [Lời giải E3, cấu hình 256 token][thi-e3]
 
-**E5 — Đang chờ kiểm chứng.** Chạy sampled PKL trên 1 T4 với NF4 4-bit, FP16 và LoRA rank 32. Cấu hình khởi đầu dùng `G=2`, `K=1`, `μ=2`, sinh từng lời giải, tối đa 128 token, 64 bước khử nhiễu và block 32. Đây là cấu hình smoke test dựa trên E4. Dùng các prompt dev đã lưu và ghi cả các nhóm reward đồng nhất. [Cấu hình và kết quả E4][thi-e4]
+| Cấu hình sinh | Trích được đáp án | Đúng theo gold E3 |
+| --- | ---: | ---: |
+| 128 token | 20/20 | 14/20 |
+| 256 token | 20/20 | 17/20 |
+| **Tổng** | **40/40** | **31/40** |
+
+Kết quả trên kiểm tra phần chấm đáp án của các lời giải E3 đã lưu. Tám unit test đạt, gồm số âm, dấu phân cách hàng nghìn, phân số tương đương số thập phân, đáp án trống và đáp án mâu thuẫn. Chạy lại bằng hai lệnh sau từ thư mục gốc repo. Script đọc snapshot E3 từ commit của Thi và ghi báo cáo từng mẫu vào `poc/results/e3_scoring_audit.json`. [Mã đối chiếu E3][e3-audit]
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 poc/scripts/audit_e3_math.py
+```
+
+**E5 — Đang chờ kiểm chứng.** Cần chạy sampled PKL trên LLaDA-8B để xác nhận bộ chấm tạo đúng reward cho rollout và reward đi qua advantage, loss và bước cập nhật LoRA. Dùng 1 T4 với NF4 4-bit, FP16 và LoRA rank 32. Cấu hình khởi đầu dùng `G=2`, `K=1`, `μ=2`, sinh từng lời giải, tối đa 128 token, 64 bước khử nhiễu và block 32. Đây là cấu hình smoke test dựa trên E4. Dùng các prompt dev đã lưu và ghi cả các nhóm reward đồng nhất. [Cấu hình và kết quả E4][thi-e4]
 
 | Kiểm tra | Điều kiện đạt |
 | --- | --- |
@@ -122,8 +135,10 @@ Lưu tài liệu kỹ thuật, mã và cấu hình trên GitHub. Lưu dữ liệ
 [phong-poc]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/a1385aad25a9977819db925b4ce3e81fcebd968f/poc/PADRE_POC_EVIDENCE.md
 [kiet-review]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/b5c665c79bf4a6a7ea15e869f1680bcaed7ff78c/docs/phase_1/02B_RELATED_WORK.md
 [kiet-poc]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/b5c665c79bf4a6a7ea15e869f1680bcaed7ff78c/poc/RELATED_WORK_EVAL_SMOKE.md
-[kiet-parser]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/b5c665c79bf4a6a7ea15e869f1680bcaed7ff78c/poc/evaluate_math.py
 [thi-survey]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/docs/phase_1/03_TECHNICAL_SURVEY.md
 [thi-report]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/docs/phase_1/05_FEASIBILITY_REPORT.md
 [thi-e3]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/poc/evidence/run_20261211T0053Z/e3_generations_g256_s128_b32.json
 [thi-e4]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/poc/evidence/e4_run_20261211T0316Z/e4_summary.json
+[shared-scorer]: ../../src/lm49/evaluation/math_answers.py
+[e3-manual]: ../../poc/fixtures/e3_manual_answers.json
+[e3-audit]: ../../poc/scripts/audit_e3_math.py
