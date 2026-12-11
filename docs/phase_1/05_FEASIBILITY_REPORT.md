@@ -1,6 +1,6 @@
 # 05 – Feasibility Report (GĐ1)
 
-Người viết: Thi. Cập nhật: 11/12/2026. Trạng thái: E1, E2, E3 đã chạy (lượt đầy đủ 20 câu dev); E0, E4–E6 chưa làm.
+Người viết: Thi. Cập nhật: 11/12/2026. Trạng thái: E0 (CPU), E1, E2, E3 (20 câu dev) đã chạy; E4 đã có notebook và patch, chờ chạy trên Kaggle; E5, E6 chưa làm.
 
 Câu hỏi của báo cáo: **với GPU miễn phí của nhóm, có chạy nổi LLaDA-8B + diffu-GRPO/PKL không, và ở cấu hình nào?**
 
@@ -21,11 +21,11 @@ Mọi số trong báo cáo lấy từ **lượt chính**, trừ chỗ ghi rõ "l
 
 | PoC | Câu hỏi | Trạng thái | Kết quả chính |
 |---|---|---|---|
-| E0 | Tokenizer với chữ Hán giữa kỳ; độ dài prompt GSM8K; `vi_gsm8k` | Chưa chạy | TODO |
+| E0 | Tokenizer với chữ Hán giữa kỳ; độ dài prompt GSM8K; `vi_gsm8k` | **Xong** (CPU) | 77,1% lượt chữ Hán là 1 token, giải mã đúng 100%; prompt vượt 200 token: 0,15% (GSM8K) và **40,6%** (`vi_gsm8k`) |
 | E1 | Môi trường Kaggle | **Xong** | 2× T4 15,6 GB, không có bf16 gốc; Python 3.13, torch 2.11 + CUDA 13.0 |
 | E2 | Load 8B 4-bit NF4; gắn LoRA đúng cấu hình d1 | **Xong** | VRAM sau load **5,67 GB**; LoRA d1 r = 32 chỉ gắn vào **q, k, v, up** → **41.943.040** tham số |
 | E3 | Sinh lời giải GSM8K (20 câu dev) | **Xong** | **30,2 s/câu** (gen 128, đúng 14/20) và **74,4 s/câu** (gen 256, cấu hình d1, đúng 17/20); không NaN; VRAM đỉnh ≤ 6,28 GB |
-| E4 | 1 bước cập nhật thật bằng trainer d1 | Chưa làm | Cần patch d1 (bf16 → fp16) |
+| E4 | Vài bước cập nhật thật bằng trainer d1 | Chờ chạy | Notebook `poc_gpu_e4.ipynb` và patch d1 đã xong. Đọc code phát hiện lỗi Python ≥ 3.11 trong d1 (seed dạng tensor), đã sửa trong patch. Kết quả: TODO |
 | E5 | Chi phí PKL-U / PKL k vị trí | Chưa làm | Chờ E4 |
 | E6 | Model nhỏ dự phòng | Không cần ở bước này | 8B load và sinh được |
 
@@ -135,7 +135,7 @@ Thiết lập:
 Lượt rút gọn dùng 10 câu dev khác (642, 666, 703, 1505, 3233, 3277, 4887, 5210, 5777, 6412), không trùng câu nào với lượt chính. Tốc độ hai lượt khớp nhau (lệch khoảng 2%), nên số giây/câu đủ tin để lập ngân sách.
 
 Ghi chú:
-- Prompt dài nhất 210 token (dev 6274), **vượt** `max_prompt_length = 200` của d1. Trainer d1 cắt từ bên trái, giữ 200 token cuối (`diffu_grpo_trainer.py` dòng 399–401), nên prompt kiểu này sẽ mất phần đầu. Prompt huấn luyện của d1 có thể khác prompt đánh giá đôi chút; E0 cần đo tỉ lệ prompt > 200 token trên toàn bộ train bằng đúng prompt huấn luyện.
+- Prompt dài nhất 210 token (dev 6274), tính theo prompt **đánh giá** của d1. Trainer d1 cắt prompt huấn luyện từ bên trái, giữ 200 token cuối (`diffu_grpo_trainer.py` dòng 399–401). E0 đo theo đúng prompt **huấn luyện**: chỉ 11/7.473 câu train (0,15%) vượt 200 token, dev 6274 không nằm trong số đó (03 mục 8.1).
 - Thời gian mỗi bước khử nhiễu: ≈ 0,47 s (gen 128) và ≈ 0,58 s (gen 256).
 - Cột "Đúng" dùng parser của d1, giữ nguyên để so sánh công bằng. Parser này chấm sai vài dạng (`\boxed{1,000}` → 1.0, `\boxed{\frac{1}{2}}` → 1.0). Trong 40 lời giải của lượt chính không gặp dạng này.
 - Bài báo báo cáo 78,3% cho LLaDA-8B-Instruct trên GSM8K test. 20 câu dev cho khoảng tin cậy rộng (± khoảng 20 điểm), **chỉ dùng để kiểm tra model chạy đúng, không dùng để so sánh với bài báo**.
@@ -178,6 +178,10 @@ Ghi chú:
 | Đánh giá toàn bộ GSM8K test, gen 256 | **Rất tốn**: ≈ 27,3 giờ GPU, gần hết 30 giờ/tuần của 1 tài khoản | E3 |
 | Đánh giá toàn bộ GSM8K test, gen 128 | Tốn: ≈ 11,1 giờ GPU; có dấu hiệu giảm chất lượng (mục 4.2) | E3 |
 | Huấn luyện diffu-GRPO / PKL | **Chưa kết luận** – cần E4 (bước cập nhật thật, VRAM pha log-prob, GradScaler fp16) | — |
+| Chạy trainer d1 trên Python 3.13 (Kaggle) | **Chỉ khi có patch**: `set_seed` nhận tensor bị Python ≥ 3.11 từ chối | Đọc code + thử trên Python 3.11 (03 mục 2.2 #10) |
+| `max_prompt_length = 200` với GSM8K tiếng Anh | **Có**: 0,15% prompt bị cắt | E0 |
+| Dùng `vi_gsm8k` với `max_prompt_length = 200` | **Không**: 40,6% prompt bị cắt mất phần đầu (gồm `SYSTEM_PROMPT`). Cần khoảng 320 token và lọc câu dịch hỏng | E0 |
+| Nhiệm vụ phụ B (khôi phục chữ Hán bị che) về mặt tokenizer | **Có**: 77,1% lượt chữ là 1 token, không chữ nào giải mã sai; phải che theo chữ (1–3 token) và dùng `<\|mdm_mask\|>`, không dùng chuỗi `[MASK]` (3 token thường) | E0 |
 | Dùng GPU thứ hai của Kaggle | Không, nếu không sửa code (trainer d1 chạy 1 tiến trình). Có thể dùng để **chạy đánh giá song song** (2 tiến trình, mỗi GPU một nửa tập test) – chưa thử | — |
 
 **Hệ quả cho thiết kế (đề xuất cho Master Design):**
@@ -212,15 +216,20 @@ Ghi chú:
 
 Thành phần cố định: seed 42; model revision `08b83a6`; d1 commit `faf85d6`; chỉ số câu dev ghi ở mục 4.
 
+E0 (CPU, ≈ 8 giây): `.venv/Scripts/python.exe poc/scripts/check_tokenizer_coverage.py --config configs/poc_cpu.json`. Cần file `data/raw/midterm/CV11_Data_batchD_v4.zip` (không commit); tokenizer, GSM8K và `vi_gsm8k` được tải theo commit ghi trong config. Test: `.venv/Scripts/python.exe -m unittest discover tests`.
+
+E4: `poc/notebooks/poc_gpu_e4.ipynb`, cùng cách chạy như trên; tải `/kaggle/working/poc_e4_results.zip` trước khi Stop session. Chi tiết trong `poc/README.md`.
+
 ---
 
 ## 8. Chưa xác minh
 
 | Mục | Lý do chưa có |
 |---|---|
-| E4 – bước cập nhật thật (VRAM pha log-prob μ × G, GradScaler fp16, thời gian/bước) | Chưa viết patch d1 (bf16 → fp16); việc tiếp theo |
+| E4 – bước cập nhật thật (VRAM pha log-prob μ × G, GradScaler fp16, thời gian/bước) | Notebook `poc/notebooks/poc_gpu_e4.ipynb` và `poc/patches/d1_kaggle_t4.patch` đã xong (patch áp sạch trên d1 `faf85d6`; các ô notebook qua kiểm tra cú pháp và kiểm tra hàm phụ trên CPU). Chưa chạy trên GPU |
+| Thưởng đúng đáp án GSM8K của d1 có bằng 0 khi model viết `\boxed{}` không | Đọc code: so khớp nguyên chuỗi (03 mục 2.2 #11). Tần suất chờ log thưởng của E4 |
 | E5 – chi phí PKL-U / PKL k vị trí | Cần E4 |
-| E0 – tokenizer với chữ Hán, phân bố độ dài prompt toàn train, `vi_gsm8k` | Chưa chạy (việc CPU) |
+| Chất lượng dịch `vi_gsm8k` qua 10 cặp mẫu | Số liệu tự động đã có (03 mục 8.1); Thi chưa đọc mẫu |
 | Gen 128 có thật sự kém gen 256 không | 20 câu chỉ cho 7 cặp lệch (p ≈ 0,45); cần tập lớn hơn |
 | Sinh theo batch > 1 có nhanh hơn không | Chưa đo (`gen_batch_size = 1`) |
 | Đánh giá song song trên 2 GPU | Chưa thử |

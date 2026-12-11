@@ -64,6 +64,10 @@ Mục đích: tổng hợp những gì cần biết về bài báo PADRE, code d
 | 7 | Không cần flash-attn | `train.yaml` dòng 8 có `attn_implementation: flash_attention_2` nhưng code không dùng | T4 không cần flash-attn |
 | 8 | Phiên bản thư viện | `env.yml` | Kaggle hiện tại (Python 3.13, torch 2.11 + CUDA 13.0) lệch xa; bitsandbytes 0.45.3 không chạy được trên GPU, phải dùng 0.50.2 [Đo, xem 05 mục 2] |
 | 9 | `eval/generate.py` gọi `dist.get_rank()` | `eval/generate.py` | Chạy 1 tiến trình phải thay `dist` bằng stub (notebook PoC đã làm) |
+| 10 | **Seed dạng tensor** | `forward_process` dòng 243: `set_seed(seed)` với `seed` là tensor 0 chiều (`mask_seeds` tạo ở dòng 456) | `accelerate.set_seed` gọi `random.seed(seed)`; Python ≥ 3.11 chỉ nhận None, int, float, str, bytes nên báo `TypeError` (đã thử trên Python 3.11). d1 viết cho Python 3.10, còn Kaggle dùng 3.13, nên trainer sẽ hỏng ở pha log-prob đầu tiên. Sửa: `set_seed(int(seed))`, không đổi cách che vì `torch.manual_seed` vốn đã đổi tensor sang int |
+| 11 | **Thưởng đúng đáp án GSM8K so khớp chuỗi** | `reward_func.py`: `correctness_reward_func` so `extract_xml_answer(r) == answer` | Phần trong `<answer>` phải đúng nguyên chuỗi số (ví dụ `72`). Nếu model viết `\boxed{72}` như ở E3 thì thưởng đúng = 0. Prompt huấn luyện của d1 không yêu cầu `\boxed{}` nên tần suất chưa rõ; E4 ghi lại thưởng từng hàm để kiểm |
+
+Các sửa #1, #3 và #10 nằm trong `poc/patches/d1_kaggle_t4.patch`: dtype lấy theo cờ `--fp16`; tùy chọn `logps_chunk_size` chia nhỏ lượt forward ở pha log-prob (mặc định giữ nguyên hành vi gốc); `int(seed)`. Patch áp sạch trên d1 `faf85d6` (`git apply --check`).
 
 **Câu hỏi thiết kế (cho Phước/Phong):** có sửa `target_modules` cho đúng tên của LLaDA không (thêm `attn_out`, `ff_proj`, `ff_out`)? Sửa thì LoRA phủ đủ các lớp, nhưng không còn giống thiết lập d1. Vì nhóm tự chạy lại baseline, điều kiện cần chỉ là **hai phương pháp dùng chung một thiết lập**.
 
@@ -200,7 +204,43 @@ Có hai cách dùng dữ liệu giữa kỳ để lấy điểm cộng (thí ngh
 | Chia tập | Theo bài, không theo câu (tránh rò rỉ) | Theo bài |
 | Cần đo trước (E0) | Số token / âm tiết | % chữ Hán = 1 token |
 
-**TODO (E0 chưa chạy):** độ phủ tokenizer LLaDA với chữ Hán giữa kỳ, phân bố độ dài prompt GSM8K so với `max_prompt_length = 200`, thống kê và 10 cặp mẫu `vi_gsm8k`. Nếu tokenizer tách vụn nhiều chữ Hán thì nhiệm vụ B khó khả thi.
+### 8.1. Kết quả E0 [Đo, CPU, `poc/evidence/e0_tokenizer_summary.json`]
+
+Tokenizer LLaDA-8B-Instruct (revision `08b83a6`), prompt huấn luyện của d1 (chat template + `SYSTEM_PROMPT`). Lệnh chạy: `.venv/Scripts/python.exe poc/scripts/check_tokenizer_coverage.py --config configs/poc_cpu.json` (≈ 8 giây).
+
+**Chữ Hán giữa kỳ** (nhãn `Dataset1_OCR/*/rec_gt.txt`: 13.966 token, gồm 444 `[MASK]` và 13.522 chữ Hán, 1.902 chữ khác nhau):
+
+| Số đo | Kết quả |
+|---|---|
+| Chữ khác nhau mã hóa thành 1 token | 63,3% |
+| Lượt xuất hiện mã hóa thành 1 token | 77,1% |
+| Token / chữ (theo lượt xuất hiện; tối đa) | 1,23 (tối đa 3) |
+| Token / chữ khi mã hóa cả dòng | 1,18 |
+| Mã hóa rồi giải mã không ra đúng chữ | 0% |
+| Chữ bị tách nhiều nhất (đều 2 token) | 號 (116 lần), 輝 (90), 處 (51), 國 (42), 參 (40), 陳 (39), 壽 (37) … chủ yếu chữ phồn thể |
+| Chuỗi `[MASK]` | 3 token thường (`[M`, `ASK`, `]`), **không** phải token đặc biệt. Token che của LLaDA là `<\|mdm_mask\|>` (id 126336) |
+
+Hệ quả cho nhiệm vụ B: chữ Hán không bị tách vụn (đa số 1 token, còn lại 2–3 token, giải mã đúng 100%). Nhưng gần 1/4 lượt chữ cần hơn 1 token, nên "che 1 chữ" phải che **tất cả token của chữ đó**, và chấm điểm theo chữ chứ không theo token. Không đưa chuỗi `[MASK]` vào prompt; nếu dùng cơ chế che của LLaDA thì dùng `<|mdm_mask|>`.
+
+**Phiên âm** (903 cặp, 13.661 âm tiết): 2,84 token / âm tiết. Một cặp (chữ Hán + phiên âm) dài trung vị 37 token, p95 159, tối đa 1.016.
+
+**Độ dài prompt GSM8K** (so với `max_prompt_length = 200`; trainer d1 cắt từ bên trái, tức mất phần đầu gồm `SYSTEM_PROMPT`):
+
+| Tập | Trung vị | p95 | Tối đa | Vượt 200 |
+|---|---|---|---|---|
+| GSM8K train | 99 | 144 | 263 | 11 / 7.473 (0,15%) |
+| GSM8K test | 101 | 148 | 232 | 2 / 1.319 (0,15%) |
+| `vi_gsm8k` train | 186 | 319 | 843 | **3.037 / 7.473 (40,6%)** |
+| `vi_gsm8k` test | 191 | 331 | 8.633 | **583 / 1.319 (44,2%)** |
+
+**`hllj/vi_gsm8k`** (7.473 train / 1.319 test, trường `index`, `question`, `explanation`, `answer`):
+- `index` khớp thứ tự GSM8K gốc; `answer` trùng đáp án tiếng Anh 100% (nhiều khả năng chép lại, không phải dịch).
+- `explanation` là lời giải đã rút gọn, không còn các phép tính `<<…>>` như bản gốc.
+- Tập hợp các số trong đề tiếng Việt trùng bản tiếng Anh ở 89,1% câu. Đây là cận trên của lỗi dịch số liệu, vì phép so khớp này đếm cả trường hợp dịch đúng mà đổi chữ thành số (ví dụ "one inch" → "1 inch", câu 204).
+- Câu hỏi tiếng Việt dài gấp 2,56 lần số token (trung vị). Có 44 câu train và 8 câu test dài hơn 5 lần bản gốc. Ví dụ câu test 503 bị lặp một câu vô hạn, dài 15.810 ký tự.
+- 10 cặp mẫu để đọc nằm trong file bằng chứng, mục `vi_gsm8k.samples_for_reading`. Ý kiến về chất lượng dịch: TODO (Thi đọc).
+
+Hệ quả: nếu dùng `vi_gsm8k` phải (1) tăng `max_prompt_length` lên khoảng 320 (phủ p95), làm tăng bộ nhớ và thời gian; (2) lọc các câu dài bất thường; (3) không dùng `explanation` làm lời giải mẫu.
 
 ---
 
@@ -227,10 +267,10 @@ Có hai cách dùng dữ liệu giữa kỳ để lấy điểm cộng (thí ngh
 | VRAM sau khi load 8B 4-bit, lớp nào không bị lượng tử hóa | E2 | **Đã đo** (05 mục 3): 5,67 GB; `ff_out` đầu ra giữ 16-bit |
 | Số tham số LoRA thật và module được gắn | E2 (`print_trainable_parameters`) | **Đã đo** (05 mục 3.2): 41.943.040 (r = 32), chỉ q, k, v, up |
 | Giây/câu khi sinh, tỉ lệ bị cắt, NaN với fp16 | E3 | **Đã đo** (05 mục 4, 20 câu dev): 30,2 s (gen 128), 74,4 s (gen 256), không bị cắt, không NaN |
-| Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (cần patch d1) | Chưa làm |
+| Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (`poc/notebooks/poc_gpu_e4.ipynb` + patch d1) | Notebook và patch đã xong, chờ chạy trên Kaggle |
 | Chi phí PKL-U / PKL k vị trí | E5 | Chưa làm |
 | Model nhỏ dự phòng | E6 | Chưa làm |
-| Độ phủ tokenizer với chữ Hán, độ dài prompt | E0 | Chưa làm |
+| Độ phủ tokenizer với chữ Hán, độ dài prompt | E0 | **Đã đo** (mục 8.1): 77,1% lượt chữ Hán là 1 token; 0,15% prompt GSM8K và 40,6% prompt `vi_gsm8k` vượt 200 token |
 | Kaggle phiên tối đa 12 giờ | Tài liệu Kaggle | Chưa kiểm |
 
 ---

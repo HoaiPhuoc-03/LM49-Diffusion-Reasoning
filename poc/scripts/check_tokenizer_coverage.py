@@ -287,6 +287,9 @@ def main():
             "flagged_too_long": flagged[:20],
             "question_token_ratio_vi_over_en": length_stats([round(x, 3) for x in ratios]),
             "vi_question_tokens": length_stats([len(encode(r["question"])) for r in rows]),
+            "vi_prompt_tokens_d1_template": length_stats(
+                [len(encode(render_llada_chat(cfg["system_prompt"] + "\n\n" + r["question"], bos))) for r in rows],
+                limit),
         }
     train_rows = vi[cfg["vi_gsm8k_files"][0]]
     sample = random.Random(cfg["seed"]).sample(range(len(train_rows)), cfg["n_vi_samples"])

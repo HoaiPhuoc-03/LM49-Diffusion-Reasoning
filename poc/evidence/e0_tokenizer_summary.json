@@ -327,6 +327,17 @@
         "p95": 275,
         "max": 799,
         "mean": 154.3
+      },
+      "vi_prompt_tokens_d1_template": {
+        "n": 7473,
+        "min": 59,
+        "median": 186,
+        "p95": 319,
+        "max": 843,
+        "mean": 198.3,
+        "limit": 200,
+        "n_over_limit": 3037,
+        "pct_over_limit": 40.64
       }
     },
     "vi_test.json": {
@@ -391,6 +402,17 @@
         "p95": 287,
         "max": 8589,
         "mean": 165.9
+      },
+      "vi_prompt_tokens_d1_template": {
+        "n": 1319,
+        "min": 62,
+        "median": 191,
+        "p95": 331,
+        "max": 8633,
+        "mean": 209.9,
+        "limit": 200,
+        "n_over_limit": 583,
+        "pct_over_limit": 44.2
       }
     },
     "samples_for_reading": [
@@ -476,5 +498,5 @@
       }
     ]
   },
-  "wall_seconds": 6.47
+  "wall_seconds": 8.56
 }
