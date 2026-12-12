@@ -133,7 +133,7 @@ Lưu tài liệu kỹ thuật, mã và cấu hình trên GitHub. Lưu dữ liệ
 [task-b]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/228dbe1ea9dff6ae0f21037c5056035e8396b924/docs/phase_1/04_SOLUTION_DESIGN.md
 [phong-review]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/a1385aad25a9977819db925b4ce3e81fcebd968f/docs/phase_1/02A_PADRE_REVIEW.md
 [phong-poc]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/a1385aad25a9977819db925b4ce3e81fcebd968f/poc/PADRE_POC_EVIDENCE.md
-[kiet-review]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/b5c665c79bf4a6a7ea15e869f1680bcaed7ff78c/docs/phase_1/02B_RELATED_WORK.md
+[kiet-review]: 02B_RELATED_WORK.md
 [kiet-poc]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/b5c665c79bf4a6a7ea15e869f1680bcaed7ff78c/poc/RELATED_WORK_EVAL_SMOKE.md
 [thi-survey]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/docs/phase_1/03_TECHNICAL_SURVEY.md
 [thi-report]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/docs/phase_1/05_FEASIBILITY_REPORT.md
