@@ -318,10 +318,12 @@ flowchart LR
 ### C.2. Kết quả thực nghiệm và Chi phí tính toán
 
 #### 1. Độ chính xác của xấp xỉ phân phối ([PADRE §5 và Hình 2, trang 5521](https://aclanthology.org/2026.eacl-long.257.pdf#page=8))
-Khi đo phân kỳ KL giữa xác suất đúng của LLaDA-8B (lấy tổng trên mọi bước thời gian, thực hiện trên một tập con nhỏ của dữ liệu kiểm thử do chi phí tính toán cao — Footnote 1) so với các xấp xỉ:
-- **d1 (one-step mean-field):** KL đạt **2.87** trên GSM8K và **3.15** trên MATH500.
-- **PKL (conditional likelihood không perturbation):** KL điều kiện trung bình **xấp xỉ hoặc nhỏ hơn 1 ($\lesssim 1$)** — chính xác hơn đáng kể so với d1, dù vẫn chưa hoàn hảo.
-- **PKL-U và PKL-T:** Đều tốt hơn d1 nhưng kém hơn PKL (trên hai tập dữ liệu không thấy xu hướng nhất quán ai hơn ai giữa PKL-U và PKL-T; theo biểu đồ Fig. 2 trên GSM8K, PKL-U khoảng ~2.3–2.4 và PKL-T khoảng ~1.9).
+PADRE dùng các tập con nhỏ của GSM8K và MATH500 do chi phí tính phân phối tham chiếu cao. Hình 2 báo cáo hai đại lượng KL khác nhau.
+
+- **d1 (one-step mean-field):** KL giữa phân phối chung tham chiếu và xấp xỉ mean-field đạt **2,87** trên GSM8K và **3,15** trên MATH500.
+- **PKL, PKL-U và PKL-T:** KL trung bình giữa các phân phối có điều kiện theo từng token của phân phối tham chiếu và của mỗi xấp xỉ. PKL không che prompt có KL điều kiện trung bình xấp xỉ **1** hoặc thấp hơn. PKL-U và PKL-T có KL điều kiện cao hơn PKL trong phép đo này, và thứ tự giữa hai biến thể thay đổi theo tập dữ liệu.
+
+Các trị số trên cho biết sai số của từng phép xấp xỉ đối với đại lượng đang đo. So sánh trực tiếp các trị số của d1 với các biến thể PKL cần cùng một đại lượng KL.
 
 #### 2. Kết quả trên các benchmark toán học ([PADRE Bảng 1, trang 5522](https://aclanthology.org/2026.eacl-long.257.pdf#page=9))
 
@@ -410,7 +412,7 @@ Các phương án dưới đây xuất phát từ khảo sát PADRE. Cấu hình
 2. **Kiểm chứng cơ chế Masked Diffusion Transformer & Attention Mask (Sec. 4.4, Sec. 9.2):**
    - Chuỗi mở rộng $\tilde{x} = x \oplus y^{1:L} \oplus m^{L+1:2L}$ với tied position embeddings và mặt nạ $\mathcal{M}$ cho Transformer **1 tầng** khớp với $L$ lượt truyền tách biệt ở mức **`2.384e-07`**.
    - Trên Transformer **2 tầng**, sự rò rỉ gián tiếp qua $y^j$ tạo ra sai lệch **`1.599e-02`**, tái xác nhận trực tiếp lập luận của Sec. 4.4.
-   - **PKL-U** (Eq. 31) trùng khớp hoàn toàn với `d1` khi $U = \{0,\dots,L-1\}$ (sai lệch **`0.000e+00`**) và trùng với `PKL` đầy đủ khi $|U|=1$ (sai lệch **`0.000e+00`**).
+   - **PKL-U** (Eq. 31) cho cùng log-prob tại các vị trí với xấp xỉ mean-field một bước của d1 khi $U$ gồm toàn bộ vị trí. Khi $U$ chỉ gồm một vị trí, phép tính trả về log-prob của vị trí đó. PoC chạy qua mọi tập một phần tử rồi ghép các log-prob theo thứ tự vị trí. Vector này khớp với vector PKL đầy đủ. Cả hai đối chiếu có sai lệch tuyệt đối tối đa **`0.000e+00`**. [Mã kiểm chứng](../../poc/scripts/padre_poc.py#L624)
    - **PKL-T** (Eqs. 32–33) trên Transformer **2 tầng** cho gradient rò rỉ từ các vị trí $j \notin U_i$ bằng đúng **`0.000e+00`** (trong khi gradient từ ngữ cảnh hợp lệ $U_i$ bằng **`3.883e-02`**).
 
 3. **Kiểm chứng Algorithm 1 và hàm mất mát Eq. 14 trên CPU:**

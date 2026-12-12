@@ -1,6 +1,6 @@
 # 03 – Technical Survey (GĐ1)
 
-Người viết: Thi. Cập nhật: 11/12/2026. Số đo thật (E1–E3) nằm ở [05_FEASIBILITY_REPORT.md](05_FEASIBILITY_REPORT.md).
+Người viết: Thi. Số đo E0–E4 và hướng dẫn tái lập nằm ở [05_FEASIBILITY_REPORT.md](05_FEASIBILITY_REPORT.md). Các quyết định cuối GĐ1 nằm trong [Master Design](06_MASTER_DESIGN.md).
 
 Mục đích: tổng hợp những gì cần biết về bài báo PADRE, code d1, model LLaDA, phần cứng và dữ liệu để nhóm chốt phương án trong Master Design.
 
@@ -23,8 +23,8 @@ Mục đích: tổng hợp những gì cần biết về bài báo PADRE, code d
 | Reward | Reward tổng hợp format + correctness của d1 | §5 |
 | PKL | Che riêng vị trí i, xấp xỉ π(yⁱ \| y⁻ⁱ) bằng đầu ra bộ khử nhiễu (eq. 16) | §4.3 |
 | Mẹo gộp 1 lượt | Nối x ⊕ y ⊕ L ô mask, gán pos(L+i) = pos(i), dùng attention mask riêng. **Chỉ chính xác với 1 lớp transformer**, nên bài báo đưa ra PKL-U, PKL-T | §4.4 |
-| PKL-U | Mean-field trên tập con U của câu trả lời. U = toàn bộ thì trùng d1; \|U\| = 1 thì là PKL | §9.2 |
-| Chi phí | PKL thô tốn gấp K lần d1. Thực tế chọn ngẫu nhiên vị trí ở mỗi lần backward + gradient accumulation. PKL-U/T tốn mỗi bước bằng d1 | §10 |
+| PKL-U | Mean-field trên tập con U của câu trả lời. Che toàn bộ câu trả lời thu được xấp xỉ mean-field một bước dùng trong d1. Một tập U gồm một vị trí cho một hạng tử PKL. Quét mọi vị trí bằng các tập một phần tử rồi cộng các hạng tử sẽ khôi phục mục tiêu PKL đầy đủ. | [PADRE §9.2](https://aclanthology.org/2026.eacl-long.257.pdf#page=15) |
+| Chi phí | Tính PKL riêng cho từng vị trí tốn thêm lượt tính so với d1. Bài báo lấy mẫu vị trí và tích lũy gradient. Tác giả báo cáo thời gian mỗi bước của PKL-U và PKL-T tương đương d1 trong thiết lập của họ. | [PADRE §10](https://aclanthology.org/2026.eacl-long.257.pdf#page=16) |
 | Hình 4 | Văn bản chỉ nói: "At very low flops, when PKL is still picking random indices, d1 outperforms". Không có số FLOP cụ thể trong văn bản | §10 |
 | Bảng 1 (GSM8K / MATH500 / MATH) | LLaDA 78.3 / 36.2 / 38.9; +SFT 81.1 / 34.8; +diffu-GRPO 81.9 / 39.2; +d1-LLaDA 82.1 / 40.2; **PKL 85.6 / 40.9 / 41.6**; PKL+ 87.3 / 42.4 / 44.3. Bảng ghi "All baseline results are from literature": baseline không chạy lại cùng điều kiện, không có seed hay độ lệch | tr. 5522 |
 | Mâu thuẫn nhỏ | Lời văn: "PKL outperforms all baselines across benchmarks"; nhưng trên MATH, PKL 41.6 < Dream 7B 42.9 và VRPO 42.6; chỉ PKL+ (44.3) cao hơn | §5 |
@@ -87,7 +87,7 @@ Các sửa #1, #3 và #10 nằm trong `poc/patches/d1_kaggle_t4.patch`: dtype l�
 
 **Hệ quả cho cài đặt PKL (chuyển cho Phong):**
 - Mẹo gộp 1 lượt (§4.4) cần gán cùng vị trí cho các ô mask, mà forward không nhận `position_ids`, nên **phải sửa RoPE trong `modeling_llada.py`**.
-- Hai cách không cần sửa model: "PKL chọn ngẫu nhiên k vị trí" và **PKL-U** (che tập con U của câu trả lời thay vì che hết). Chi phí PKL-U bằng d1. Cách hiểu PKL-U này cần Phong đối chiếu lại với §4.4 và §9.2.
+- Hai cách có thể dùng giao diện forward hiện tại là che riêng từng vị trí được lấy mẫu và che đồng thời một tập con U như phương án PKL-U dự phòng của LM49. E5 sẽ đo chi phí Sampled PKL. Nếu cần thử PKL-U, dùng cấu hình tương đương để đo chi phí trên T4. [Thiết kế E5](06_MASTER_DESIGN.md#5-kiểm-tra-reward-và-e5)
 
 ---
 
@@ -98,7 +98,7 @@ Các sửa #1, #3 và #10 nằm trong `poc/patches/d1_kaggle_t4.patch`: dtype l�
 | **LLaDA-8B-Instruct** | 8B | MIT | Model của bài báo và d1; lựa chọn chính | 78.3 (Bảng 1 PADRE) |
 | LLaDA-MoE-7B-A1B-Instruct | 7B, 1.4B hoạt động | Apache-2.0 | Rẻ tính toán nhưng bộ nhớ như 7B; d1 + MoE + 4-bit chưa chắc chạy | [Chưa rõ] |
 | Dream-v0-Instruct-7B | ~7–8B | Apache-2.0 | Code riêng, không dùng chung d1 | 81.1 (trích lại) |
-| `dllm-hub/Qwen3-0.6B-diffusion-*` | ~0.6–0.8B | [Chưa rõ] | Framework `ZHZisZZ/dllm` có diffu-GRPO; chưa rõ có bản instruct | [Chưa rõ] |
+| Qwen3 diffusion ([MDLM][qwen-mdlm], [BD3LM][qwen-bd3lm]) | ~0,8B theo model card | Apache-2.0 | Framework `ZHZisZZ/dllm` có diffu-GRPO. Nhóm chưa thử các checkpoint này. | [Chưa rõ] |
 | SMDM 1.1B | 1.1B | [Chưa rõ] | Có checkpoint GSM8K, code cũ | [Chưa rõ] |
 
 **Tiêu chí chọn model nhỏ khi phải dự phòng:** độ chính xác GSM8K trước huấn luyện không được gần 0.
@@ -167,7 +167,7 @@ Ngân sách 30 giờ T4 ở **cận trên** 10–25 TFLOPS: ≈ 1–2,7 × 10¹�
 Hệ quả, nếu số đo không khác nhiều:
 1. Đánh giá 1 lần toàn bộ test có thể tốn **14–34 giờ GPU trở lên**. Cần sinh ngắn hơn, dùng tập test con cố định seed + bootstrap, hoặc model nhỏ. E3 đo giây/câu thật để tính lại.
 2. Huấn luyện: 1 tài khoản/tuần ≈ 130–330 prompt (8B, cấu hình d1), có thể ít hơn.
-3. Ngân sách của nhóm rất nhỏ so với bài báo (8× A100, 10k bước). Bài báo nói ở FLOP rất thấp thì d1 tốt hơn PKL, nên nhóm nhiều khả năng ở vùng đó. Không so định lượng được, vì bài báo không nêu số FLOP và cách đếm.
+3. PADRE dùng 8 GPU A100 và báo cáo lợi thế của d1 ở mức FLOP rất thấp trong thiết lập của tác giả. LM49 chưa quy đổi chi phí chạy trên T4 sang cùng cách đếm FLOP, nên vị trí của các lượt chạy LM49 trên Hình 4 còn chưa xác định. [PADRE, Hình 4](https://aclanthology.org/2026.eacl-long.257.pdf#page=16)
 
 **Gợi ý câu hỏi nghiên cứu:** "Ưu thế của PKL so với diffu-GRPO có còn ở ngân sách tính toán nhỏ không?"
 
@@ -191,9 +191,9 @@ Hệ quả, nếu số đo không khác nhiều:
 
 | Dataset | Quy mô | Ghi chú |
 |---|---|---|
-| GSM8K (`openai/gsm8k`) | 7.473 train / 1.319 test | Không có dev, nên phải tách từ train với seed cố định và lưu ID. Notebook PoC dùng 20 câu dev từ train (seed 42) |
-| MATH500 | 500 | Chỉ có test |
-| `hllj/vi_gsm8k` | `vi_train.json`, `vi_test.json` | MIT; dịch bằng GPT-3.5, nên phải đọc mẫu để kiểm số liệu và đáp án |
+| [GSM8K (`openai/gsm8k`)][gsm8k], cấu hình `main` | 7.473 train / 1.319 test | MIT. Không có dev. Notebook PoC lấy 20 câu dev từ train với seed 42 và lưu ID. |
+| [MATH-500][math500] | 500 câu | Chỉ có split test. |
+| [`hllj/vi_gsm8k`][vi-gsm8k] | `vi_train.json`, `vi_test.json` | MIT. Dataset card ghi bản dịch dùng GPT-3.5. Mục 8.1 ghi kết quả rà mẫu. |
 | Dữ liệu giữa kỳ (CV11 Hán Nôm, batch D) | 13 bài; 13.966 chữ (444 `[MASK]`); 903 cặp câu | File text: `Text/Han`, `Text/PhienAm`, `Dataset1_OCR/<bài>/rec_gt.txt`, `Dataset2_DichNghia/.../*_dich_am_parallel.tsv` |
 
 Có hai cách dùng dữ liệu giữa kỳ để lấy điểm cộng (thí nghiệm phụ, quy mô nhỏ):
@@ -206,9 +206,9 @@ Có hai cách dùng dữ liệu giữa kỳ để lấy điểm cộng (thí ngh
 | Chia tập | Theo bài, không theo câu (tránh rò rỉ) | Theo bài |
 | Cần đo trước (E0) | Số token / âm tiết | % chữ Hán = 1 token |
 
-### 8.1. Kết quả E0 [Đo, CPU, `poc/evidence/e0_tokenizer_summary.json`]
+### 8.1. Kết quả E0 [Đo, CPU]
 
-Tokenizer LLaDA-8B-Instruct (revision `08b83a6`), prompt huấn luyện của d1 (chat template + `SYSTEM_PROMPT`). Lệnh chạy: `.venv/Scripts/python.exe poc/scripts/check_tokenizer_coverage.py --config configs/poc_cpu.json` (≈ 8 giây).
+Tokenizer LLaDA-8B-Instruct (revision `08b83a6`), prompt huấn luyện của d1 (chat template + `SYSTEM_PROMPT`). Lệnh chạy `.venv/Scripts/python.exe poc/scripts/check_tokenizer_coverage.py --config configs/poc_cpu.json` (≈ 8 giây). [Script E0](../../poc/scripts/check_tokenizer_coverage.py) · [Cấu hình](../../configs/poc_cpu.json) · [JSON kết quả E0](../../poc/evidence/e0_tokenizer_summary.json)
 
 **Chữ Hán giữa kỳ** (nhãn `Dataset1_OCR/*/rec_gt.txt`: 13.966 token, gồm 444 `[MASK]` và 13.522 chữ Hán, 1.902 chữ khác nhau):
 
@@ -273,15 +273,17 @@ Hệ quả: nếu dùng `vi_gsm8k` phải (1) tăng `max_prompt_length` lên kho
 | VRAM sau khi load 8B 4-bit, lớp nào không bị lượng tử hóa | E2 | **Đã đo** (05 mục 3): 5,67 GB; `ff_out` đầu ra giữ 16-bit |
 | Số tham số LoRA thật và module được gắn | E2 (`print_trainable_parameters`) | **Đã đo** (05 mục 3.2): 41.943.040 (r = 32), chỉ q, k, v, up |
 | Giây/câu khi sinh, tỉ lệ bị cắt, NaN với fp16 | E3 | **Đã đo** (05 mục 4, 20 câu dev): 30,2 s (gen 128), 74,4 s (gen 256), không bị cắt, không NaN |
-| Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (`poc/notebooks/poc_gpu_e4.ipynb` + patch d1) | Đã đo (2 lượt, xem 05 §4b): sinh từng lời giải một thì G2 gen 128/256 (r 32, 128) và G4 gen 128 chạy được, có cập nhật thật; G6 hết bộ nhớ ở pha forward huấn luyện |
-| Chi phí PKL-U / PKL k vị trí | E5 | Chưa làm |
+| Một bước cập nhật thật bằng trainer d1 trên T4 | E4 (`poc/notebooks/poc_gpu_e4.ipynb` + patch d1) | Đã có cập nhật LoRA ở G = 2, gen 128 hoặc 256, rank 32, và ở G = 4, gen 128, rank 32 khi sinh từng lời giải. Rank 128 cũng cập nhật được ở G = 2, gen 128. Cấu hình G = 6, μ = 2, gen 128, rank 32 hết bộ nhớ ở forward có gradient. |
+| Cập nhật LoRA và chi phí của Sampled PKL trên LLaDA-8B | E5 | Chờ kiểm chứng trong GĐ2. PKL-U là phương án dự phòng theo Master Design. |
 | Model nhỏ dự phòng | E6 | Chưa làm |
 | Độ phủ tokenizer với chữ Hán, độ dài prompt | E0 | **Đã đo** (mục 8.1): 77,1% lượt chữ Hán là 1 token; 0,15% prompt GSM8K và 40,6% prompt `vi_gsm8k` vượt 200 token |
 | Kaggle phiên tối đa 12 giờ | Tài liệu Kaggle | Chưa kiểm |
 
 ---
 
-## 11. Câu hỏi cần nhóm chốt
+## 11. Câu hỏi trước khi chốt Master Design
+
+[Master Design](06_MASTER_DESIGN.md) ghi các quyết định cuối GĐ1. Ngân sách GPU thực tế của nhóm vẫn chưa chốt.
 
 1. Câu hỏi nghiên cứu: "PKL vs diffu-GRPO ở ngân sách nhỏ"?
 2. Baseline chính: diffu-GRPO không SFT (mục 7)?
@@ -293,11 +295,16 @@ Hệ quả: nếu dùng `vi_gsm8k` phải (1) tăng `max_prompt_length` lên kho
 
 ## 12. Nguồn
 
-- PADRE: https://aclanthology.org/2026.eacl-long.257.pdf
-- d1 (commit `faf85d6`): https://github.com/dllm-reasoning/d1. Đã đọc `diffu-grpo/diffu_grpo_trainer.py`, `diffu_grpo_train.py`, `diffu_grpo_config.py`, `data_utils.py`, `reward_func.py`, `slurm_scripts/train.yaml`, `env.yml`, `eval/*`
-- LLaDA: https://github.com/ML-GSAI/LLaDA; https://huggingface.co/GSAI-ML/LLaDA-8B-Instruct (revision `08b83a6`; `config.json`, `modeling_llada.py`)
-- LLaDA-MoE: https://huggingface.co/inclusionAI/LLaDA-MoE-7B-A1B-Instruct
-- Dream: https://huggingface.co/Dream-org/Dream-v0-Instruct-7B
-- Model nhỏ: https://github.com/ZHZisZZ/dllm, https://huggingface.co/dllm-hub, https://github.com/ml-gsai/smdm
-- Tiếng Việt: https://huggingface.co/datasets/hllj/vi_gsm8k
-- Số đo Kaggle: [05_FEASIBILITY_REPORT.md](05_FEASIBILITY_REPORT.md), notebook `poc/notebooks/poc_gpu_llada.ipynb`
+- [Bài báo PADRE](https://aclanthology.org/2026.eacl-long.257.pdf)
+- [Repo d1 tại commit `faf85d6`](https://github.com/dllm-reasoning/d1/tree/faf85d6dcea40477c722c467023c73b08a46cb82). Các phần đã đọc gồm trainer, cấu hình, reward, `env.yml` và mã đánh giá. [Trainer tại commit đã đọc](https://github.com/dllm-reasoning/d1/blob/faf85d6dcea40477c722c467023c73b08a46cb82/diffu-grpo/diffu_grpo_trainer.py) · [Patch chạy trên T4](../../poc/patches/d1_kaggle_t4.patch)
+- [Repo LLaDA](https://github.com/ML-GSAI/LLaDA) · [LLaDA-8B-Instruct tại revision `08b83a6`](https://huggingface.co/GSAI-ML/LLaDA-8B-Instruct/tree/08b83a6feb34df1a6011b80c3c00c7563e963b07)
+- [LLaDA-MoE-7B-A1B-Instruct](https://huggingface.co/inclusionAI/LLaDA-MoE-7B-A1B-Instruct) · [Dream-v0-Instruct-7B](https://huggingface.co/Dream-org/Dream-v0-Instruct-7B)
+- [Framework dLLM](https://github.com/ZHZisZZ/dllm) · [Qwen3 MDLM][qwen-mdlm] · [Qwen3 BD3LM][qwen-bd3lm] · [Repo SMDM và hướng dẫn GSM8K](https://github.com/ML-GSAI/SMDM#math-reasoning)
+- [GSM8K][gsm8k] · [MATH-500][math500] · [Dataset card `vi_gsm8k` tại revision E0](https://huggingface.co/datasets/hllj/vi_gsm8k/raw/ea73073230d47321ee7f3b7e54934b827e13237a/README.md)
+- [Báo cáo khả thi](05_FEASIBILITY_REPORT.md) · [Notebook E1–E3](../../poc/notebooks/poc_gpu_llada.ipynb) · [Notebook E4](../../poc/notebooks/poc_gpu_e4.ipynb)
+
+[gsm8k]: https://huggingface.co/datasets/openai/gsm8k
+[math500]: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+[vi-gsm8k]: https://huggingface.co/datasets/hllj/vi_gsm8k
+[qwen-mdlm]: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1
+[qwen-bd3lm]: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-bd3lm-v0.1

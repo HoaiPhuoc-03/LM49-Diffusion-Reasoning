@@ -130,13 +130,13 @@ Chọn cấu hình và checkpoint bằng dev. Trước khi đánh giá cuối, c
 Lưu tài liệu kỹ thuật, mã và cấu hình trên GitHub. Lưu dữ liệu, checkpoint và kết quả lớn trên Drive nhóm. Trong lượt thử đầu GĐ2, nhóm thực hiện E5, đo thời gian và VRAM rồi chọn quy mô huấn luyện và đánh giá theo số giờ GPU thực tế. Mức thay đổi Numeric Exact Match là kết quả cần đo của LM49. Tiêu chí nghiệm thu là phép so sánh có thể tái lập và có đủ bằng chứng cho kết luận được đưa ra.
 
 [task-a]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/228dbe1ea9dff6ae0f21037c5056035e8396b924/docs/phase_1/01_PROBLEM_DEFINITION.md
-[task-b]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/228dbe1ea9dff6ae0f21037c5056035e8396b924/docs/phase_1/04_SOLUTION_DESIGN.md
-[phong-review]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/a1385aad25a9977819db925b4ce3e81fcebd968f/docs/phase_1/02A_PADRE_REVIEW.md
+[task-b]: 04_SOLUTION_DESIGN.md
+[phong-review]: 02A_PADRE_REVIEW.md
 [phong-poc]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/a1385aad25a9977819db925b4ce3e81fcebd968f/poc/PADRE_POC_EVIDENCE.md
 [kiet-review]: 02B_RELATED_WORK.md
 [kiet-poc]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/b5c665c79bf4a6a7ea15e869f1680bcaed7ff78c/poc/RELATED_WORK_EVAL_SMOKE.md
-[thi-survey]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/docs/phase_1/03_TECHNICAL_SURVEY.md
-[thi-report]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/docs/phase_1/05_FEASIBILITY_REPORT.md
+[thi-survey]: 03_TECHNICAL_SURVEY.md
+[thi-report]: 05_FEASIBILITY_REPORT.md
 [thi-e3]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/poc/evidence/run_20261211T0053Z/e3_generations_g256_s128_b32.json
 [thi-e4]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/poc/evidence/e4_run_20261211T0316Z/e4_summary.json
 [shared-scorer]: ../../src/lm49/evaluation/math_answers.py

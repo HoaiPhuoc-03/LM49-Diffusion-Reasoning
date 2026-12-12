@@ -1,6 +1,6 @@
 # Task B – Solution Design (LM49)
 
-**Trạng thái đề xuất.** Task B chọn hướng để kiểm chứng trong GĐ1. Task C sẽ chốt model, dữ liệu, baseline và ngân sách dựa trên Technical Survey và PoC. Tài liệu này dùng ba câu hỏi nghiên cứu từ [Task A](01_PROBLEM_DEFINITION.md).
+Task B trình bày căn cứ chọn phương pháp và mục tiêu huấn luyện để trả lời ba câu hỏi trong [Task A](01_PROBLEM_DEFINITION.md). [Master Design](06_MASTER_DESIGN.md) ghi cấu hình nhóm đã chốt cho GĐ2. E5 vẫn chờ kiểm chứng và ngân sách GPU của nhóm chưa chốt.
 
 ## 1. Câu hỏi thiết kế
 
@@ -16,12 +16,12 @@ Khi chọn phương án, nhóm kiểm tra pseudo-likelihood có tham gia cập n
 
 | Phương án | Vai trò | Bằng chứng cần có |
 | --- | --- | --- |
-| **Sampled-position PKL** | Phương án chính được đề xuất. Chọn một số vị trí trong completion và tạo một ngữ cảnh che đúng một token cho mỗi vị trí. | Conditional đúng vị trí, policy loss tạo gradient từ reward, và một bước cập nhật chạy được trên model ứng viên. |
+| **Sampled PKL** | Phương án chính. Chọn một số vị trí trong completion và tạo một ngữ cảnh che đúng một token cho mỗi vị trí. | Conditional đúng vị trí, policy loss tạo gradient từ reward và một bước cập nhật LoRA trên LLaDA-8B-Instruct. |
 | **PKL-U** | Phương án dự phòng về chi phí. Che đồng thời một tập vị trí $U$ và dùng cùng ngữ cảnh $y_{-U}$ để dự đoán các token của block. | Kiểm tra mask riêng cho block và đo chênh lệch runtime hoặc VRAM so với sampled PKL trên cùng cấu hình. |
-| **Diffu-GRPO / one-step mean-field** | Baseline huấn luyện được ưu tiên nếu khả thi. Đối chứng dùng conditional xấp xỉ một bước với completion bị che. | Bằng chứng chạy được baseline và đối chiếu các cấu hình dùng chung với phương án chính. Nếu dùng cả masked SFT và diffu-GRPO, ghi rõ các giai đoạn của bản chạy d1. |
+| **Adapted Diffu-GRPO** | Đối chứng huấn luyện dùng xấp xỉ mean-field một bước với phần nội dung completion bị che toàn bộ. Khởi tạo từ checkpoint Instruct và chạy RL trực tiếp. | E4 đã kiểm tra bước cập nhật diffu-GRPO trên một T4. Phép so sánh GĐ2 dùng cùng checkpoint, vòng lặp RL và reward với Sampled PKL. |
 | **PKL-T và VRPO** | PKL-T là hướng mở rộng khi thu được thứ tự unmask. VRPO là công trình liên quan về giảm phương sai khi ước lượng likelihood dựa trên ELBO cho preference optimization. | Chỉ thêm vào thực nghiệm khi phục vụ câu hỏi cụ thể và phù hợp ngân sách. |
 
-**Ứng viên MVP** gồm LLaDA-8B-Instruct và GSM8K. Với 8 tỷ tham số ở BF16, riêng trọng số vào khoảng 16 GB theo ước lượng. PoC sẽ đo mức bộ nhớ khi có sinh mẫu, activation, gradient, optimizer và bản reference nếu dùng. PEFT hoặc checkpoint masked diffusion nhỏ hơn là các lựa chọn khảo sát nếu cấu hình 8B vượt tài nguyên. Mọi lựa chọn vẫn phụ thuộc vào chạy thử thực tế. [Model card LLaDA][llada] · [GSM8K][gsm8k]
+Cấu hình đã chốt dùng LLaDA-8B-Instruct và GSM8K tiếng Anh cấu hình `main`. Trên T4, hai phương pháp huấn luyện dùng chung trọng số lượng tử hóa NF4 4-bit, compute FP16 và LoRA rank 32. E5 sẽ đo chi phí của Sampled PKL trên cấu hình này. [Master Design](06_MASTER_DESIGN.md#2-model-dữ-liệu-và-đối-chứng) · [Model card LLaDA][llada] · [GSM8K][gsm8k]
 
 Repo `dllm-reasoning/d1` cung cấp mã nguồn d1, gồm masked SFT, diffu-GRPO và evaluation. PADRE dẫn repo này làm nguồn tham chiếu thực nghiệm. [PADRE, §5][padre] · [Mã nguồn d1][d1]
 
@@ -63,16 +63,16 @@ Với prompt $x$ và câu trả lời $y$, PADRE ước lượng full conditiona
 
 ## 4. Thiết kế thực nghiệm
 
-| Run | Thiết lập | Dùng để trả lời |
+| Lượt đánh giá hoặc thử nghiệm | Thiết lập | Dùng để trả lời |
 | --- | --- | --- |
-| **E0** | Checkpoint ban đầu, đánh giá trên cùng tập giữ riêng và cùng cấu hình sinh với E2. | Mốc trước huấn luyện cho RQ1. |
-| **E1** | Baseline diffu-GRPO hoặc one-step mean-field nếu khả thi. Ưu tiên cùng checkpoint, train split, reward, rollout và ngân sách. | RQ2. Nếu E1 dùng recipe khác ở nhiều thành phần, diễn giải kết quả ở mức so sánh toàn pipeline. |
-| **E2** | Sampled PKL với explicit single-token masking. | RQ1, RQ2 và RQ3. |
-| **E3** | PKL-U hoặc thay đổi $K$ trong sampled PKL nếu còn ngân sách. | Thăm dò ảnh hưởng của estimator hoặc số vị trí lên chất lượng và chi phí. |
+| **Base** | LLaDA-8B-Instruct ban đầu, đánh giá trên cùng tập giữ riêng và cùng cấu hình sinh với hai checkpoint hậu huấn luyện. | Mốc trước huấn luyện cho RQ1. |
+| **Adapted Diffu-GRPO** | Đối chứng dùng chung checkpoint khởi tạo, dữ liệu, reward đúng–sai, vòng lặp RL và thiết lập sinh với Sampled PKL. | Đối chứng cho RQ2 và RQ3. |
+| **Sampled PKL** | Huấn luyện với đầu vào che riêng từng vị trí đã lấy mẫu. | Phương pháp chính cho RQ1, RQ2 và RQ3. |
+| **Thử nghiệm bổ sung** | Nếu Sampled PKL vượt tài nguyên, thử PKL-U trên cấu hình tương đương để đo mức tiết kiệm bộ nhớ hoặc thời gian. Có thể thử thêm các giá trị $K$ khi ngân sách cho phép. | Đo ảnh hưởng của estimator hoặc số vị trí lên chất lượng và chi phí. |
 
-- **Dữ liệu và độ đo.** Nếu chọn GSM8K, tách dev từ train để chọn parser, reward và cấu hình. Giữ test cho đánh giá cuối. Độ đo chính là exact match của đáp án cuối sau chuẩn hóa, tính trên toàn bộ mẫu trong split, gồm cả completion trống hoặc parse lỗi.
+- **Dữ liệu và độ đo.** Dùng các ID dev tách từ train GSM8K để kiểm tra pipeline và chọn cấu hình. Giữ test cho đánh giá cuối. Numeric Exact Match tính trên toàn bộ ID đã chọn để đánh giá, gồm cả completion trống hoặc parse lỗi. Báo cáo thêm parse rate.
 - **So sánh công bằng.** Giữ chung prompt template, số bước denoising, giới hạn độ dài, nhiệt độ, parser và tập đánh giá giữa các checkpoint. Khi so estimator, giữ chung cấu hình huấn luyện ngoài estimator nếu khả thi. Báo cáo chất lượng ở cùng số update hoặc cùng ngân sách thời gian tùy mục tiêu, kèm VRAM đỉnh và khối lượng mỗi run. Với pilot một seed, báo rõ kết quả của một lần chạy.
-- **Phân tích định tính.** Xem các mẫu trước và sau hậu huấn luyện, gồm đáp án được sửa, lỗi mới và lỗi lặp lại. Phân biệt lỗi lập luận hoặc tính toán, đáp án bị cắt và lỗi parser. Nếu chỉ chạy E0 và E2, kết luận ở mức thay đổi trước/sau hậu huấn luyện. E1 đối chứng là căn cứ để đánh giá đóng góp riêng của estimator.
+- **Phân tích định tính.** Xem các mẫu trước và sau hậu huấn luyện, gồm đáp án được sửa, lỗi mới và lỗi lặp lại. Phân biệt lỗi lập luận hoặc tính toán, đáp án bị cắt và lỗi parser. So sánh Base với Sampled PKL cho biết thay đổi sau hậu huấn luyện. So sánh với Adapted Diffu-GRPO trên thiết lập chung là căn cứ để đánh giá đóng góp của estimator.
 
 ## 5. Bằng chứng GĐ1 và PoC tích hợp
 
@@ -84,7 +84,7 @@ Với prompt $x$ và câu trả lời $y$, PADRE ước lượng full conditiona
 
 ### E5 — Đang chờ kiểm chứng
 
-E5 là PoC tích hợp trong [báo cáo khả thi của Thi][thi-evidence]. Kết quả E4 xác nhận khả năng cập nhật diffu-GRPO trên T4. Bước cập nhật **sampled-position PKL trên model ứng viên** vẫn cần bằng chứng riêng. E0–E3 ở mục 4 là các run so sánh dự kiến của Task B.
+E5 là PoC tích hợp cho GĐ2. Kết quả E4 của Thi xác nhận bước cập nhật diffu-GRPO trên T4. E5 sẽ kiểm tra riêng bước cập nhật **Sampled PKL trên LLaDA-8B-Instruct**. [Báo cáo khả thi của Thi][thi-evidence] · [Cấu hình và điều kiện đạt E5](06_MASTER_DESIGN.md#5-kiểm-tra-reward-và-e5)
 
 E5 sẽ dùng cùng checkpoint và thiết lập sinh được ghi rõ, chạy từ rollout qua parser và reward đến conditional mask, loss, backward và optimizer step. Chọn một nhóm mẫu có reward khác nhau để kiểm tra tín hiệu học. Ghi gradient, mức thay đổi tham số, VRAM đỉnh và thời gian từng phần. Nếu thử PKL-U, so trên cấu hình tương đương để đo lợi ích về chi phí.
 
@@ -95,7 +95,7 @@ E5 sẽ dùng cùng checkpoint và thiết lập sinh được ghi rõ, chạy t
 | **Gradient từ reward** | Dùng một nhóm có reward khác nhau với hệ số KL và weight decay bằng 0. Policy loss hữu hạn, gradient trước clipping khác 0 và hữu hạn, ít nhất một tham số trainable đổi sau optimizer step. Có thể dùng nhóm kiểm soát ở unit test, rồi kiểm tra riêng bằng model ứng viên với completion do model sinh. |
 | **Tài nguyên thực tế** | Chạy toàn bộ từ rollout tới optimizer step trên cấu hình dự kiến. Ghi checkpoint và revision, dtype, thiết bị, $B$, $G$, $K$, độ dài chuỗi, số bước denoising, peak VRAM và thời gian các bước chính. Lưu số đo thực tế và lỗi nếu có. |
 
-Task C đối chiếu kết quả trên với ngân sách phần cứng và thời gian của nhóm. Chốt checkpoint, dataset, baseline, $G$, $K$ và cấu hình train dựa trên bằng chứng. Nếu sampled PKL đúng nhưng quá tốn tài nguyên, thử giảm $K$, microbatch hoặc cấu hình PEFT khả thi trước khi đánh giá PKL-U. Log, generations và kết quả đo lưu ở Drive nhóm. GitHub lưu mã kiểm chứng, cấu hình và hướng dẫn chạy lại.
+Master Design đã chốt checkpoint khởi tạo, dataset và đối chứng. Dựa trên số đo E5 và giờ GPU thực tế, nhóm sẽ chọn quy mô huấn luyện và đánh giá. Nếu Sampled PKL vượt tài nguyên, có thể giảm $K$ hoặc chia nhỏ lượt tính log-prob trước khi đánh giá PKL-U. Log, generations và kết quả đo lưu ở Drive nhóm. GitHub lưu mã kiểm chứng, cấu hình và hướng dẫn chạy lại.
 
 ## Tài liệu tham khảo
 
@@ -108,8 +108,8 @@ Task C đối chiếu kết quả trên với ngân sách phần cứng và th�
 [padre]: https://aclanthology.org/2026.eacl-long.257/
 [d1]: https://github.com/dllm-reasoning/d1
 [llada]: https://huggingface.co/GSAI-ML/LLaDA-8B-Instruct
-[gsm8k]: https://github.com/openai/grade-school-math
+[gsm8k]: https://huggingface.co/datasets/openai/gsm8k
 [phong-evidence]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/a1385aad25a9977819db925b4ce3e81fcebd968f/poc/PADRE_POC_EVIDENCE.md
-[kiet-review]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/b5c665c79bf4a6a7ea15e869f1680bcaed7ff78c/docs/phase_1/02B_RELATED_WORK.md
+[kiet-review]: 02B_RELATED_WORK.md
 [kiet-evidence]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/b5c665c79bf4a6a7ea15e869f1680bcaed7ff78c/poc/RELATED_WORK_EVAL_SMOKE.md
-[thi-evidence]: https://github.com/HoaiPhuoc-03/LM49-Diffusion-Reasoning/blob/0e47f5a752b2999ad8e5c1d018ff58c7318bad81/docs/phase_1/05_FEASIBILITY_REPORT.md
+[thi-evidence]: 05_FEASIBILITY_REPORT.md
