@@ -1,6 +1,6 @@
 # LM49 GĐ2 — Phân công code
 
-**Hạn chung 23:59 ngày 24/12/2026** · [Master Design](../phase_1/06_MASTER_DESIGN.md)
+**Khởi động ngày 14/12/2026** · **Hạn chung 23:59 ngày 24/12/2026** · [Master Design](../phase_1/06_MASTER_DESIGN.md)
 
 [![Lộ trình GĐ2 dự kiến. Nhóm bàn giao code ngày 16/12, tích hợp ngày 17/12 và chạy E5 ngày 18/12. Nếu E5 đạt, nhóm huấn luyện và đánh giá từ 19 đến 23/12 trước khi bàn giao ngày 24/12.](assets/lm49-gd2.png)](assets/lm49-gd2.png)
 
