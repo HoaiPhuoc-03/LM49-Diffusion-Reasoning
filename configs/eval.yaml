@@ -1,0 +1,12 @@
+dataset_id: openai/gsm8k
+config: main
+revision: main
+metric: numeric_exact_match
+report_parse_rate: true
+require_same_ids_across_runs: true
+prompt_suffix: <reasoning>
+answer_tag: <answer>...</answer>
+prediction_fields:
+  id: id
+  reference: reference
+  completion: prediction
