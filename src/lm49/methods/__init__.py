@@ -1,1 +1,50 @@
-"""Training objectives and baseline methods."""
+"""Training objectives and token log-probability estimators."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from lm49.methods.base import (
+    MaskedEvaluationBatch,
+    RolloutBatch,
+    TokenLogProbEstimator,
+    TokenScoreResult,
+    compute_valid_completion_mask,
+    extract_logits,
+)
+from lm49.methods.mean_field import MeanFieldEstimator
+from lm49.methods.policy_loss import (
+    PolicyLossOutput,
+    compute_clipped_policy_loss,
+    compute_policy_loss_from_scores,
+)
+from lm49.methods.sampled_pkl import SampledPKLEstimator
+
+
+def build_estimator(name: str, **kwargs: Any) -> TokenLogProbEstimator:
+    """Construct a token log-prob estimator by config name (``sampled_pkl`` or ``mean_field``)."""
+    normalized = name.strip().lower()
+    if normalized == "sampled_pkl":
+        return SampledPKLEstimator(**kwargs)
+    if normalized == "mean_field":
+        kwargs.pop("num_positions", None)
+        return MeanFieldEstimator(**kwargs)
+    raise ValueError(
+        f"Unknown estimator {name!r}; expected 'sampled_pkl' or 'mean_field'."
+    )
+
+
+__all__ = [
+    "MaskedEvaluationBatch",
+    "MeanFieldEstimator",
+    "PolicyLossOutput",
+    "RolloutBatch",
+    "SampledPKLEstimator",
+    "TokenLogProbEstimator",
+    "TokenScoreResult",
+    "build_estimator",
+    "compute_clipped_policy_loss",
+    "compute_policy_loss_from_scores",
+    "compute_valid_completion_mask",
+    "extract_logits",
+]
