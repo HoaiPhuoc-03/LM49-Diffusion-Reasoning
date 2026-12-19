@@ -19,6 +19,15 @@ from lm49.methods.policy_loss import (
     compute_policy_loss_from_scores,
 )
 from lm49.methods.sampled_pkl import SampledPKLEstimator
+from lm49.methods.scoring import (
+    MicrobatchProfile,
+    build_plan,
+    measure_microbatch_profile,
+    score_plan,
+)
+
+# Alias matching docs/phase_2/07_IMPLEMENTATION_SPEC.md integration contract.
+compute_policy_loss = compute_clipped_policy_loss
 
 
 def build_estimator(name: str, **kwargs: Any) -> TokenLogProbEstimator:
@@ -37,14 +46,19 @@ def build_estimator(name: str, **kwargs: Any) -> TokenLogProbEstimator:
 __all__ = [
     "MaskedEvaluationBatch",
     "MeanFieldEstimator",
+    "MicrobatchProfile",
     "PolicyLossOutput",
     "RolloutBatch",
     "SampledPKLEstimator",
     "TokenLogProbEstimator",
     "TokenScoreResult",
     "build_estimator",
+    "build_plan",
     "compute_clipped_policy_loss",
+    "compute_policy_loss",
     "compute_policy_loss_from_scores",
     "compute_valid_completion_mask",
     "extract_logits",
+    "measure_microbatch_profile",
+    "score_plan",
 ]
