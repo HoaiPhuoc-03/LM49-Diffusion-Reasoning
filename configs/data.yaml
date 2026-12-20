@@ -1,0 +1,10 @@
+dataset_id: openai/gsm8k
+config: main
+revision: main
+dataset_commit: null # Set to the resolved upstream commit when known.
+train_split: train
+test_split: test
+dev_source: fixed_e3_indices
+exclude_dev_from_train: true
+stable_id_format: main/{split}/{source_index}
+raw_data_location: Drive (do not commit dataset payloads)
