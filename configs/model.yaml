@@ -1,0 +1,41 @@
+# LLaDA-8B-Instruct runtime for LM49 phase 2 (owner: Thi).
+# Values come from the phase 1 E2-E4 runs on a Kaggle T4 (docs/phase_1/05_FEASIBILITY_REPORT.md).
+
+model:
+  name: GSAI-ML/LLaDA-8B-Instruct
+  revision: 08b83a6feb34df1a6011b80c3c00c7563e963b07
+  quantization: nf4_4bit          # BitsAndBytes NF4 with double quantization, as in E2/E4
+  compute_dtype: float16          # T4 has no native bfloat16
+  activation_checkpointing: null  # null or one of: whole_layer, one_in_two, one_in_three, one_in_four (untested)
+
+tokens:
+  bos_token: "<|startoftext|>"
+  bos_id: 126080
+  eos_token: "<|endoftext|>"     # also used as the pad token
+  eos_id: 126081
+  pad_id: 126081
+  eot_token: "<|eot_id|>"
+  eot_id: 126348
+  mask_token: "<|mdm_mask|>"
+  mask_id: 126336
+
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.05                   # d1 train.yaml value, used in E4
+  target_modules: [q_proj, k_proj, v_proj, up_proj]
+  expected_trainable_params: 41943040   # measured in E2/E4 for r = 32
+
+generation:
+  train:                          # rollouts; temperature must be > 0 so a group can differ
+    gen_length: 128
+    steps: 64
+    block_length: 32
+    temperature: 0.9              # d1 DiffuGRPOConfig default; pending team decision
+    remasking: low_confidence
+  eval:                           # E3 evaluation setting
+    gen_length: 256
+    steps: 128
+    block_length: 32
+    temperature: 0.0
+    remasking: low_confidence
