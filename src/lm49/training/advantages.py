@@ -7,6 +7,7 @@ import math
 from typing import Sequence
 
 from lm49.evaluation.math_answers import AnswerScore, score_answer
+from lm49.training.rewards import math_reward
 
 
 @dataclass(frozen=True)
@@ -79,8 +80,8 @@ def evaluate_group_rewards(
     if len(completions) == 0:
         raise ValueError("completions must be non-empty")
 
+    rewards = [math_reward(text, reference) for text in completions]
     scores: list[AnswerScore] = [score_answer(text, reference) for text in completions]
-    rewards = [int(score.correct) for score in scores]
     parse_statuses = [score.prediction.status for score in scores]
     predicted_values = [
         None if score.prediction.value is None else str(score.prediction.value)
