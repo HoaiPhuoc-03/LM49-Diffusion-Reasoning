@@ -41,8 +41,8 @@ Quy ước nhãn: **[Đo]** là số đọc thẳng từ file kết quả. **[Su
 
 Mỗi zip chứa `*_result.json` (cấu hình, commit, kiểm tra, thời gian), log tiến trình, và với E5/resume thêm `metrics.jsonl`, `rollouts.jsonl`, `summary.json`, metadata checkpoint. Notebook bỏ các file trên 5 MiB (adapter `.safetensors`, `trainer_state.pt`).
 
-- Bản giải nén nằm ở `outputs/results/phase2_{runtime,e5,e5_resume}_<run_id>/` trên máy Thi. Thư mục này bị gitignore.
-- TODO: chốt chỗ lưu bằng chứng dùng chung (repo hoặc Drive nhóm) với Phước.
+- Bản dùng chung nằm trên Drive nhóm, thư mục `large_outputs/phase2_e5_runtime_thi/`, chia theo lượt (`1_runtime_check_…`, `2_e5_…`, `3_resume_…`), kèm `README.md` giải thích từng loại file.
+- Bản trên máy Thi nằm ở `outputs/results/phase2_{runtime,e5,e5_resume}_<run_id>/`. Thư mục này bị gitignore.
 - Lượt resume chạy notebook bản `45c255c` (import từ máy, có chế độ `resume_only`). Trường `notebook_branch_commit` trong JSON ghi `a1e71dd` vì lúc chạy `45c255c` chưa được push.
 - Lượt tham chiếu của phép thử resume (`e5_resume_ref_…`) không được đóng gói riêng. Số liệu từng bước của nó chỉ còn trong `resume_check.per_prompt` của `phase2_e5_result.json` (lượt `20261220T125358Z`). Bản tóm tắt của lượt này nằm trong `process_logs/resume_ref.stdout.txt`.
 
