@@ -1,0 +1,49 @@
+# Shared Sampled PKL configuration (Part B & C)
+# Matches docs/phase_1/06_MASTER_DESIGN.md and docs/phase_2/NLP - Final.md
+
+llada_t4:
+  model_name: GSAI-ML/LLaDA-8B-Instruct
+  model_revision: 08b83a6feb34df1a6011b80c3c00c7563e963b07
+  quantization: nf4_4bit
+  compute_dtype: float16
+  lora:
+    r: 32
+    alpha: 64
+    target_modules:
+      - q_proj
+      - k_proj
+      - v_proj
+      - up_proj
+  estimator: sampled_pkl
+  group_size: 2
+  num_positions: 1
+  mu: 2
+  clip_eps: 0.2
+  kl_coef: 0.0
+  weight_decay: 0.0
+  max_new_tokens: 128
+  denoise_steps: 64
+  block_size: 32
+  microbatch_size: 1
+
+tiny_lora_cpu:
+  run_id: pkl_cpu_pilot_20261220
+  seed: 42
+  num_prompts: 8
+  group_size: 2
+  num_positions: 1
+  mu: 2
+  clip_eps: 0.2
+  kl_coef: 0.0
+  weight_decay: 0.0
+  learning_rate: 0.001
+  microbatch_size: 2
+  max_prompt_len: 192
+  gen_len: 24
+  denoise_steps: 4
+  d_model: 64
+  n_heads: 4
+  n_layers: 2
+  lora_rank: 8
+  lora_alpha: 16.0
+  verify_reload: true
