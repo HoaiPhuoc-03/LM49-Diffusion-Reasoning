@@ -25,7 +25,7 @@ Quy ước nhãn: **[Đo]** là số đọc thẳng từ file kết quả. **[Su
 
 - **Pipeline GĐ2 chạy trọn từ rollout tới cập nhật LoRA trên 1 T4** cho cả hai estimator. VRAM đỉnh 9,64 GiB (Sampled PKL) và 9,87 GiB (mean-field) trên 14,56 GiB khả dụng. [Đo]
 - **Sinh lời giải chiếm khoảng 99% thời gian.** Mỗi prompt (G = 2, 128 token) mất 59–74 s tùy GPU và phiên. 10 giờ GPU tương ứng khoảng **480–600 prompt mỗi nhánh**. [Suy ra, mục 6]
-- **Tín hiệu học thưa.** Trong 10 prompt dev, 2 prompt (Sampled PKL) và 3 prompt (mean-field) có reward khác nhau. Với `stop_after_consecutive_no_signal: 10` trong `configs/train.yaml`, lượt train gần như chắc chắn dừng sớm (mục 6.4). [Suy ra]
+- **Tín hiệu học thưa.** Trong 10 prompt dev, 2 prompt (Sampled PKL) và 3 prompt (mean-field) có reward khác nhau. Với hai điều kiện dừng `stop_after_consecutive_no_signal: 10` và `stop_after_consecutive_no_real_update: 10` trong `configs/train.yaml`, lượt train gần như chắc chắn dừng sớm (mục 6.4). [Suy ra]
 - **Gradient của Sampled PKL (K = 1) nhỏ hơn mean-field 3–5 bậc.** AdamW vẫn đẩy trọng số đi cùng cỡ, nhưng log-prob tại vị trí được chấm gần như không đổi sau cập nhật (mục 4.4). [Đo]
 - **Huấn luyện không tất định đến từng bit trên GPU.** Lời giải và reward lặp lại chính xác, còn gradient của hai lượt chạy cùng seed lệch nhau tới 2,8% (mục 5). [Đo]
 
@@ -44,6 +44,7 @@ Mỗi zip chứa `*_result.json` (cấu hình, commit, kiểm tra, thời gian),
 - Bản giải nén nằm ở `outputs/results/phase2_{runtime,e5,e5_resume}_<run_id>/` trên máy Thi. Thư mục này bị gitignore.
 - TODO: chốt chỗ lưu bằng chứng dùng chung (repo hoặc Drive nhóm) với Phước.
 - Lượt resume chạy notebook bản `45c255c` (import từ máy, có chế độ `resume_only`). Trường `notebook_branch_commit` trong JSON ghi `a1e71dd` vì lúc chạy `45c255c` chưa được push.
+- Lượt tham chiếu của phép thử resume (`e5_resume_ref_…`) không được đóng gói riêng. Số liệu từng bước của nó chỉ còn trong `resume_check.per_prompt` của `phase2_e5_result.json` (lượt `20261220T125358Z`). Bản tóm tắt của lượt này nằm trong `process_logs/resume_ref.stdout.txt`.
 
 ---
 
@@ -147,7 +148,7 @@ Bản `45c255c` sửa cách chấm và đếm riêng số bước bị bỏ qua.
 **Gradient Sampled PKL rất nhỏ.**
 - Với K = 1, mỗi nhóm chỉ chấm 2 vị trí, so với 247–252 vị trí của mean-field.
 - AdamW chuẩn hóa theo độ lớn gradient, nên Δ trọng số của hai nhánh cùng cỡ (0,008–0,017). Nhưng log-prob tại vị trí được chấm gần như không đổi: ratio ở μ1 là 0,999993 (prompt 6) và 1,0 (prompt 8), so với 0,99919 và 0,99853 của mean-field.
-- Ở prompt 8, gradient trung bình mỗi phần tử khoảng 1,67e-5 / √41.943.040 ≈ 2,6e-9, nhỏ hơn eps 1e-8 của AdamW. Bước cập nhật ở prompt 8 vì vậy chủ yếu do momentum từ prompt 6. [Suy ra]
+- Gradient ở prompt 8 nhỏ hơn prompt 6 khoảng 270 lần, nên cả m̂ và √v̂ của AdamW đều do gradient prompt 6 chi phối. Bước cập nhật ở prompt 8 vì vậy đi theo hướng momentum cũ, mỗi phần tử dịch khoảng bằng lr (lớn nhất 2,93e-6). [Suy ra]
 - Giả thuyết: vị trí được chọn thường là token model đã gần chắc chắn (p ≈ 1), nên ∇log p ≈ 0. Trainer chưa ghi vị trí và `old_logp` từng vị trí nên chưa kiểm được.
 
 **Hai nhánh sinh gần như cùng lời giải.**
@@ -156,8 +157,10 @@ Bản `45c255c` sửa cách chấm và đếm riêng số bước bị bỏ qua.
 - Chênh lệch tỉ lệ tín hiệu 20% và 30% đến từ đúng một lời giải, nên chưa nói được gì về chất lượng của hai estimator.
 
 **Bộ chấm chặt làm mất một nhóm tín hiệu.**
-- Hai tín hiệu của Sampled PKL đều là khác biệt đúng/sai thật: prompt 6 (4500 so với 1800) và prompt 8 (9 so với 6).
-- 2/20 lời giải bị chấm `invalid` dù có đủ `</answer>`, vì trong thẻ có chữ sau con số. Ở prompt 3, lời giải 0 ghi `\boxed{240} minutes.`; 240 là đáp án đúng nhưng reward bằng 0. Lời giải còn lại ra 44, nên nếu chấm được 240, prompt 3 đã là một nhóm tín hiệu.
+- 2/20 lời giải bị chấm `invalid` dù có đủ `</answer>`, vì trong đáp án có chữ đi kèm con số:
+  - Prompt 3, lời giải 0: `\boxed{240} minutes.` 240 là đáp án đúng nhưng reward bằng 0. Lời giải còn lại ra 44, nên nếu nới bộ chấm, prompt 3 thành một nhóm tín hiệu.
+  - Prompt 6, lời giải 0: `\boxed{4500 \text{ gallons} of water in June}`. 4500 sai (đáp án 1800), nên nới bộ chấm cũng không đổi gì: prompt 6 vẫn có tín hiệu nhờ lời giải 1 đúng.
+- Tín hiệu ở prompt 8 đến từ hai đáp án đều parse được: 9 (sai) và 6 (đúng).
 - Đây là quy tắc có chủ ý của bộ chấm GĐ1 (`math_answers.py`: nội dung đáp án phải chỉ là một con số). Giữ hay nới là quyết định của nhóm. Nếu nới, reward và evaluator phải đổi cùng lúc.
 
 **Độ dài và định dạng** (20 lời giải, giống nhau ở hai nhánh):
@@ -240,12 +243,20 @@ Phần cập nhật tốn khoảng 4 s cho mỗi prompt có tín hiệu. RAM tr�
 
 - **10 giờ GPU mỗi nhánh** ≈ 36.000 s / (59–74 s) ≈ **480–600 prompt**, chưa trừ khoảng 2–3 phút tải và nạp model.
 - **Số prompt có tín hiệu** với tỉ lệ 20–30% đo trên 10 prompt dev: khoảng **100–180 prompt**, mỗi prompt 2 bước cập nhật. Tỉ lệ trên tập train có thể khác vì mẫu rất nhỏ.
-- **Quota** · Giữa đầu phiên E5 và đầu phiên resume, quota tăng từ 0:37 lên 0:59, tức 22 phút. Phiên E5 dùng 2 GPU và kéo dài ít nhất 21,5 phút. Như vậy Kaggle tính quota theo thời gian phiên, không theo số GPU, và chạy hai nhánh song song trên T4 × 2 chỉ tốn quota một lần. Giả định: số quota do người chạy nhập tay từ giao diện Kaggle.
+- **Quota** · Giữa đầu phiên E5 và đầu phiên resume, quota tăng từ 0:37 lên 0:59, tức 22 phút. Phiên E5 dùng 2 GPU trong ít nhất 21,5 phút.
+  - Nếu Kaggle tính gấp đôi cho T4 × 2, riêng phiên E5 đã tốn ít nhất 43 phút, lớn hơn mức tăng đo được. Vậy Kaggle tính quota theo thời gian phiên, không theo số GPU, và chạy hai nhánh song song trên T4 × 2 chỉ tốn quota một lần.
+  - Kết luận vẫn đúng nếu trong khoảng đó còn hoạt động GPU khác, vì hoạt động khác chỉ làm mức tăng lớn hơn. Có thể có hoạt động khác: từ đầu runtime check tới đầu E5, quota tăng 37 phút, trong khi phiên runtime chỉ khoảng 13 phút cộng thời gian cài đặt.
+  - Giả định: số quota do người chạy nhập tay từ giao diện Kaggle.
 - Một phiên Kaggle tối đa 12 giờ, nên 10 giờ train một lượt vừa một phiên nếu không gặp sự cố. Resume đã kiểm ở mục 5 cho trường hợp phải chia phiên.
 
 ### 6.4. Rủi ro dừng sớm của `train.yaml` [Suy ra]
 
-`configs/train.yaml` (`b503913`) đặt `stop_after_consecutive_no_signal: 10`, và trainer dừng hẳn khi gặp 10 prompt liên tiếp không có tín hiệu. Giả sử các prompt độc lập, với tỉ lệ tín hiệu như E5:
+`configs/train.yaml` (`b503913`) có hai điều kiện dừng hẳn:
+
+- `stop_after_consecutive_no_signal: 10`: dừng khi gặp 10 prompt liên tiếp không có tín hiệu.
+- `stop_after_consecutive_no_real_update: 10`: dừng khi có 10 lần liên tiếp không cập nhật thật, áp dụng sau warmup. Bộ đếm tăng ở mỗi prompt không có tín hiệu (`trainer.py` dòng 787) và ở mỗi bước bị bỏ qua, kể cả bước bị GradScaler bỏ (dòng 1040). Nó chỉ về 0 khi có bước cập nhật thật, nên sau warmup chạm ngưỡng ít nhất sớm bằng điều kiện thứ nhất.
+
+Chỉ tắt điều kiện thứ nhất thì train vẫn dừng sớm như cũ. Bảng dưới là xác suất điều kiện thứ nhất xảy ra, giả sử các prompt độc lập, với tỉ lệ tín hiệu như E5:
 
 | Số prompt | Tỉ lệ tín hiệu 30% | Tỉ lệ tín hiệu 20% |
 |---|---|---|
@@ -260,12 +271,12 @@ Trong chính E5, Sampled PKL đã có 6 prompt liên tiếp không tín hiệu (
 
 | Vấn đề | Người quyết | Đề xuất |
 |---|---|---|
-| `stop_after_consecutive_no_signal: 10` gần như chắc chắn dừng train sớm (6.4) | Phước | Tắt, hoặc nâng lên mức khó xảy ra khi tỉ lệ tín hiệu 20–30% (ví dụ ≥ 40) |
+| `stop_after_consecutive_no_signal: 10` và `stop_after_consecutive_no_real_update: 10` gần như chắc chắn dừng train sớm (6.4) | Phước | Đổi **cả hai**: tắt, hoặc nâng lên mức khó xảy ra khi tỉ lệ tín hiệu 20–30% (ví dụ ≥ 40). Chỉ đổi một thì train vẫn dừng sớm |
 | `max_prompts: 128` ứng với khoảng 2,5 giờ GPU | Phước | Chốt theo 6.3 trong `EXPERIMENT_PROTOCOL.md` |
 | Gradient Sampled PKL rất nhỏ, log-prob tại vị trí chấm gần như không đổi (4.4) | Phong, Phước | Ghi vị trí và `old_logp` từng vị trí để kiểm giả thuyết. Cân nhắc tăng K trong giới hạn VRAM còn khoảng 4,7 GiB |
 | GradScaler bỏ bước có gradient NaN ở mean-field (1/6 bước) | Phước | Báo cáo số bước bị bỏ. Có thể thử `init_scale` nhỏ hơn 65536 |
 | Chưa kiểm khôi phục GradScaler và lịch lr (5.2) | Phước | Thêm test CPU: khôi phục ngay sau một bước bị bỏ qua và trong warmup |
-| Test của Phước kiểm `mean_ratio` ≠ 1 sau cập nhật (`test_phuoc_integration.py:203`, `test_phuoc_trainer.py:169`, `places=4`) | Phước | Trên GPU, ratio ở μ1 của Sampled PKL đúng bằng 1,0. Nên kiểm Δ trọng số thay vì ratio |
+| Test của Phước kiểm `mean_ratio` ≠ 1 sau cập nhật (`test_phuoc_integration.py:203`, `test_phuoc_trainer.py:169`, `places=4`) | Phước | Trên GPU, ratio ở μ1 của Sampled PKL lệch khỏi 1 tối đa khoảng 7e-6, có bước bằng đúng 1,0 (prompt 8). Nên kiểm Δ trọng số thay vì ratio |
 | Bộ chấm chặt: đáp án đúng kèm chữ trong `<answer>` nhận reward 0 (4.4, prompt 3) | Kiệt, Phước | Quyết định giữ hay nới. Nếu nới, đổi cả reward lẫn evaluator |
 | Token kết thúc nằm ngoài mask của mean-field, khác d1 (2.4); độ dài nội dung gần như cố định (4.4) | Phước, Phong | Chốt cách xử lý token kết thúc trước khi train |
 | Không tất định đến từng bit (5.2) | Cả nhóm | Ghi vào báo cáo. So sánh dùng nhiều prompt, không dựa vào một lượt |
