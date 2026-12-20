@@ -71,6 +71,7 @@ def check_tokenizer(tokenizer: Any, cfg: Mapping[str, Any]) -> None:
         actual = tokenizer.convert_tokens_to_ids(tokens[f"{name}_token"])
         if actual != tokens[f"{name}_id"]:
             mismatches.append(f"{tokens[f'{name}_token']}: tokenizer {actual}, config {tokens[f'{name}_id']}")
+    # load_tokenizer sets pad = eos, so this catches a config whose pad_id is not the EOS ID.
     if tokenizer.pad_token_id != tokens["pad_id"]:
         mismatches.append(f"pad: tokenizer {tokenizer.pad_token_id}, config {tokens['pad_id']}")
     if mismatches:
@@ -110,6 +111,7 @@ def load_llada(
         raise RuntimeError("NF4 loading needs a CUDA GPU; run this on Kaggle (see notebooks/phase2_kaggle.ipynb)")
     dtype = compute_dtype(cfg)
     started = time.perf_counter()
+    tokenizer = load_tokenizer(cfg, cache_dir=cache_dir)  # cheap: wrong token IDs fail before the model load
     kwargs: dict[str, Any] = {
         "revision": cfg["model"]["revision"],
         "trust_remote_code": True,
@@ -127,7 +129,6 @@ def load_llada(
     model = AutoModel.from_pretrained(cfg["model"]["name"], **kwargs)
     model.config.use_cache = False
     set_activation_checkpointing(model, cfg["model"].get("activation_checkpointing"))
-    tokenizer = load_tokenizer(cfg, cache_dir=cache_dir)
 
     if adapter_dir is not None:
         from peft import PeftModel
@@ -180,17 +181,30 @@ def set_activation_checkpointing(model: Any, strategy: str | None) -> None:
     model.model.set_activation_checkpointing(enum)
 
 
+def autocast_dtype(model: torch.nn.Module) -> torch.dtype:
+    """Compute dtype the model was loaded with (``torch_dtype`` set from ``model.compute_dtype``).
+
+    Falls back to float16 for models without a Hugging Face config, such as test doubles.
+    """
+    dtype = getattr(getattr(model, "config", None), "torch_dtype", None)
+    if isinstance(dtype, str):
+        dtype = DTYPES.get(dtype)
+    return dtype if dtype in (torch.float16, torch.bfloat16) else torch.float16
+
+
 def forward_logits(
     model: torch.nn.Module,
     input_ids: torch.Tensor,
     attention_mask: torch.Tensor | None = None,
-    dtype: torch.dtype = torch.float16,
+    dtype: torch.dtype | None = None,
 ) -> torch.Tensor:
     """Return logits ``(B, S, V)``; ``attention_mask`` uses 1 for tokens to keep.
 
     Use ``functools.partial(forward_logits, model)`` where a
     ``forward_logits(input_ids, attention_mask)`` callable is expected.
+    ``dtype`` defaults to :func:`autocast_dtype` (autocast is only enabled on CUDA).
     """
+    dtype = dtype or autocast_dtype(model)
     device = next(model.parameters()).device
     input_ids = input_ids.to(device)
     if attention_mask is not None:

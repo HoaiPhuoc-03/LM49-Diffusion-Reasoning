@@ -141,7 +141,10 @@ def generate_group(
     """Sample ``group_size`` completions for one prompt, one at a time.
 
     Completion ``i`` uses its own generator seeded with ``seed * 1000 + i`` so any completion
-    can be regenerated alone. The model is switched to eval mode (no LoRA dropout) and back.
+    can be regenerated alone. Callers must pass a different ``seed`` for each prompt and step,
+    derived from (base seed, step, sample_id): with one seed for every prompt, all prompts reuse
+    the same noise sequence. A derived seed also lets a resumed run regenerate the same rollout.
+    The model is switched to eval mode (no LoRA dropout) and back.
     ``logits_fn`` defaults to ``partial(llada.forward_logits, model)``.
     """
     if group_size < 1:

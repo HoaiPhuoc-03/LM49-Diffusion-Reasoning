@@ -11,6 +11,7 @@ from pathlib import Path
 import torch
 
 from lm49.models.llada import (
+    autocast_dtype,
     check_tokenizer,
     count_trainable,
     forward_logits,
@@ -119,6 +120,14 @@ class TestForwardLogits(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             forward_logits(Flat(), torch.tensor([[1, 2]]))
+
+    def test_autocast_dtype_follows_model_config(self):
+        model = RecordingModel()
+        self.assertEqual(autocast_dtype(model), torch.float16)  # no config: test doubles
+        for value, expected in ((torch.bfloat16, torch.bfloat16), ("bfloat16", torch.bfloat16),
+                                (torch.float16, torch.float16), (torch.float32, torch.float16)):
+            model.config = type("Config", (), {"torch_dtype": value})()
+            self.assertEqual(autocast_dtype(model), expected)
 
     def test_gradients_flow(self):
         model = RecordingModel()
