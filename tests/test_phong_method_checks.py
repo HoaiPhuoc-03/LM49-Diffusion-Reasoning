@@ -348,6 +348,10 @@ class PhongMethodChecksTests(unittest.TestCase):
             self.assertGreaterEqual(prof.elapsed_ms, 0.0)
             self.assertGreaterEqual(prof.peak_mem_mib, 0.0)
 
+    @unittest.skipUnless(
+        (DEFAULT_PREPARED_DIR / "manifest.json").is_file(),
+        "Prepared GSM8K dataset from Drive is not present locally",
+    )
     def test_real_gsm8k_prepared_dataset_integrity(self):
         manifest = load_gsm8k_manifest(DEFAULT_PREPARED_DIR)
         self.assertEqual(manifest["dataset"], "openai/gsm8k")
@@ -369,6 +373,10 @@ class PhongMethodChecksTests(unittest.TestCase):
         self.assertNotIn("####", prompt)
         self.assertNotIn(sample.reference, prompt)
 
+    @unittest.skipUnless(
+        (DEFAULT_PREPARED_DIR / "manifest.json").is_file(),
+        "Prepared GSM8K dataset from Drive is not present locally",
+    )
     def test_cpu_pilot_training_and_adapter_reload_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             cfg = SampledPKLPilotConfig(

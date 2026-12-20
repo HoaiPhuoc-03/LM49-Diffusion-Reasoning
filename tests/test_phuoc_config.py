@@ -37,6 +37,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(train.data.shuffle_seed, 42)
         self.assertEqual(train.data.max_prompts, 128)
         self.assertEqual(train.estimator.p_mask_prompt, 0.0)
+        self.assertEqual(train.model.lora_dropout_override, 0.0)
 
     def test_cli_overrides_switch_estimator_and_budget(self) -> None:
         cfg = load_train_config(

@@ -22,7 +22,8 @@ model:
   adapter_dir: null
   device: 0
   cache_dir: null
-  lora_dropout_override: null
+  # Disable LoRA dropout in both branches so mu=0 ratio matches 1.0 without dropout noise.
+  lora_dropout_override: 0.0
 
 generation:
   group_size: 2
