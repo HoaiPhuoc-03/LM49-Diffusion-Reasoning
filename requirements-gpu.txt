@@ -1,0 +1,11 @@
+# GPU runtime for LLaDA-8B-Instruct NF4 + LoRA (src/lm49/models), owner: Thi.
+# Versions that ran phase 1 E2-E4 on Kaggle (2x T4, Python 3.13, CUDA 13.0 image) on 2026-12-11.
+# torch comes with the Kaggle image (2.11.0+cu130): do not reinstall it there.
+# bitsandbytes 0.45.3 (the d1 pin) has no CUDA 13 build; 0.50.2 passed a real NF4 quantization on the T4.
+transformers==4.49.0
+peft==0.15.1
+bitsandbytes==0.50.2
+accelerate==1.4.0
+
+# Local CPU tests (tests/test_thi_*.py) need only torch, installed on 2026-12-20 with:
+#   python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
