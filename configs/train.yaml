@@ -1,0 +1,62 @@
+# LM49 Phase 2 — Shared controlled RL training config (owner: Phuoc)
+# Switch between branches via `--estimator sampled_pkl` or `--estimator mean_field`.
+# Final max_prompts will be locked in EXPERIMENT_PROTOCOL.md after E5 timing measurements.
+
+run:
+  run_id: null
+  seed: 42
+  output_dir: outputs/train
+  resume_from: null
+  log_rollouts: true
+
+data:
+  train_jsonl: data/processed/gsm8k/train.jsonl
+  shuffle_seed: 42
+  max_prompts: 128
+  max_prompt_length: 200
+  overlong_policy: warn
+
+model:
+  model_config_path: configs/model.yaml
+  generation_preset: train
+  adapter_dir: null
+  device: 0
+  cache_dir: null
+  lora_dropout_override: null
+
+generation:
+  group_size: 2
+  generation_batch_size: 1
+  gen_length: 128
+  steps: 64
+  block_length: 32
+  temperature: 0.9
+  remasking: low_confidence
+
+estimator:
+  name: sampled_pkl
+  num_positions: 1
+  microbatch_size: null
+  p_mask_prompt: 0.0
+
+optimization:
+  mu_iterations: 2
+  clip_eps: 0.2
+  max_log_ratio: 20.0
+  lr: 3.0e-6
+  warmup_steps: 2
+  total_update_steps: null
+  lr_schedule: constant_with_warmup
+  weight_decay: 0.0
+  kl_coef: 0.0
+  max_grad_norm: 1.0
+  advantage_ddof: 0
+  advantage_eps: 1.0e-4
+  skip_uniform_reward: true
+  use_amp_fp16: true
+
+checkpoint:
+  save_every_prompts: 10
+  save_every_minutes: 30.0
+  stop_after_consecutive_no_signal: 10
+  stop_after_consecutive_no_real_update: 10
