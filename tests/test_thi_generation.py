@@ -63,6 +63,20 @@ class FixedModel(torch.nn.Module):
         return self.table[: input_ids.shape[1]].unsqueeze(0).expand(input_ids.shape[0], -1, -1)
 
 
+class CachingModel(ContextModel):
+    """Builds a position table on the first call and reuses it, like LLaDA's rotary embedding cache."""
+
+    def __init__(self, seed=0):
+        super().__init__(seed=seed)
+        self.cache = None
+
+    def forward(self, input_ids=None, attention_mask=None):
+        if self.cache is None:
+            self.cache = torch.arange(64, dtype=torch.float32).unsqueeze(-1) / 64
+        h = self.embed(input_ids) * self.cache[: input_ids.shape[1]]
+        return self.out(torch.cat([h, h.mean(dim=1, keepdim=True).expand_as(h)], dim=-1))
+
+
 class FakeTokenizer:
     def decode(self, ids, skip_special_tokens=False):
         return " ".join(str(i) for i in ids)
@@ -206,6 +220,15 @@ class TestGenerateGroup(unittest.TestCase):
         model.eval()
         generate_group(model, FakeTokenizer(), [1, 2], 1, gen_cfg(8, 8, 8), TOKENS, seed=0)
         self.assertFalse(model.training)
+
+    def test_backward_works_after_generation_fills_model_cache(self):
+        # Tensors cached during sampling must stay usable for autograd (Kaggle runtime_check, 20/12).
+        model = CachingModel(seed=8)
+        group = generate_group(model, FakeTokenizer(), [1, 2, 3], 1, gen_cfg(8, 8, 8), TOKENS, seed=0)
+        ids = torch.tensor([[1, 2, 3] + group[0].token_ids])
+        loss = forward_logits(model, ids).float().logsumexp(-1).mean()
+        loss.backward()
+        self.assertTrue(torch.isfinite(model.embed.weight.grad).all())
 
     def test_rejects_bad_arguments(self):
         model = ContextModel(seed=6)

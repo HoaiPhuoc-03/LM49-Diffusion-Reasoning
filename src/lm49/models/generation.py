@@ -79,7 +79,9 @@ def add_gumbel_noise(logits: torch.Tensor, temperature: float, generator: torch.
     return logits.exp() / (-torch.log(noise)) ** temperature
 
 
-@torch.inference_mode()
+# no_grad, not inference_mode: LLaDA caches rotary tables on first use, and an inference tensor
+# in that cache breaks the later backward pass ("Inference tensors cannot be saved for backward").
+@torch.no_grad()
 def denoise(
     logits_fn: LogitsFn,
     prompt_ids: torch.Tensor,
