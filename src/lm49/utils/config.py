@@ -99,6 +99,7 @@ class OptimizationConfig:
     advantage_eps: float = 1e-4
     skip_uniform_reward: bool = True
     use_amp_fp16: bool = True
+    grad_scaler_init_scale: float = 32768.0
 
 
 @dataclass
@@ -216,6 +217,11 @@ class TrainConfig:
         if self.optimization.advantage_eps <= 0.0:
             raise ValueError(
                 f"optimization.advantage_eps must be > 0.0, got {self.optimization.advantage_eps}"
+            )
+        if self.optimization.grad_scaler_init_scale <= 0.0:
+            raise ValueError(
+                "optimization.grad_scaler_init_scale must be > 0.0, "
+                f"got {self.optimization.grad_scaler_init_scale}"
             )
 
         if self.data.max_prompts is not None and self.data.max_prompts < 1:

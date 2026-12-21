@@ -555,6 +555,11 @@ class StepRecord:
     num_valid_completions: int = 0
     num_empty_completions: int = 0
     num_valid_positions: int = 0
+    scored_positions: list[int] = field(default_factory=list)
+    old_logp_values: list[float] = field(default_factory=list)
+    old_logp_mean: float | None = None
+    old_logp_min: float | None = None
+    old_logp_max: float | None = None
     loss: float | None = None
     mean_ratio: float | None = None
     min_ratio: float | None = None
@@ -614,6 +619,34 @@ def _append_jsonl(path: Path, payload: Mapping[str, Any]) -> None:
         handle.write(rendered + "\n")
 
 
+def _extract_score_diagnostics(
+    plan: Any,
+    old_scores: Any,
+    *,
+    max_items: int = 32,
+) -> tuple[list[int], list[float], float | None, float | None, float | None]:
+    """Extract scored positions and old log-prob summary stats for metrics.jsonl."""
+    positions_tensor = getattr(plan, "positions", None)
+    old_logps = getattr(old_scores, "log_probs", None)
+    if positions_tensor is None or old_logps is None or int(old_logps.numel()) == 0:
+        return [], [], None, None, None
+
+    with torch.no_grad():
+        logp_f32 = old_logps.detach().to(torch.float32)
+        pos_list = [int(p) for p in positions_tensor[:max_items].detach().cpu().tolist()]
+        val_list = [round(float(v), 6) for v in logp_f32[:max_items].cpu().tolist()]
+        mean_val = float(logp_f32.mean().item())
+        min_val = float(logp_f32.min().item())
+        max_val = float(logp_f32.max().item())
+    return pos_list, val_list, mean_val, min_val, max_val
+
+
+def _merge_peak_gib(current: float | None, candidate: float | None) -> float | None:
+    if candidate is None:
+        return current
+    return candidate if current is None else max(current, candidate)
+
+
 class RLTrainer:
     """Shared grouped RL trainer supporting both ``sampled_pkl`` and ``mean_field``."""
 
@@ -663,9 +696,17 @@ class RLTrainer:
             and torch.cuda.is_available()
         )
         self.scaler: Any = (
-            torch.amp.GradScaler("cuda", enabled=True)
+            torch.amp.GradScaler(
+                "cuda",
+                init_scale=float(config.optimization.grad_scaler_init_scale),
+                enabled=True,
+            )
             if self.use_amp_fp16
-            else torch.amp.GradScaler("cpu", enabled=False)
+            else torch.amp.GradScaler(
+                "cpu",
+                init_scale=float(config.optimization.grad_scaler_init_scale),
+                enabled=False,
+            )
         )
 
         if scheduler is not None:
@@ -871,6 +912,168 @@ class RLTrainer:
         )
         return snapshot, None
 
+    def _run_chunked_microbatch_backward(
+        self,
+        snapshot: RolloutSnapshot,
+        mu_index: int,
+        advantages_tensor: torch.Tensor,
+    ) -> dict[str, Any]:
+        """Forward and backward one row-chunk at a time so peak VRAM stays bounded by microbatch_size.
+
+        Mathematically equivalent to full-batch two-level averaging:
+        ``L = sum_e (1 / (B_valid * n_{c_e})) * loss_e``.
+        """
+        plan = snapshot.plan
+        chunk_size = int(self.config.estimator.microbatch_size or plan.masked_input_ids.shape[0])
+        num_rows = int(plan.masked_input_ids.shape[0])
+        num_entries = int(plan.positions.numel())
+        clip_eps = float(self.config.optimization.clip_eps)
+        max_log_ratio = self.config.optimization.max_log_ratio
+
+        if num_entries == 0 or num_rows == 0:
+            return {
+                "has_valid_completions": False,
+                "skip_reason": "empty_batch",
+                "num_valid_completions": 0,
+                "num_empty_completions": int(plan.num_completions),
+                "num_valid_positions": 0,
+                "loss": 0.0,
+                "mean_ratio": 0.0,
+                "min_ratio": 0.0,
+                "max_ratio": 0.0,
+                "clip_fraction": 0.0,
+                "active_clip_fraction": 0.0,
+                "current_logp_seconds": 0.0,
+                "current_logp_peak_gib": None,
+                "backward_seconds": 0.0,
+                "backward_peak_gib": None,
+                "nonfinite_loss": False,
+            }
+
+        unique_ids, inverse = torch.unique(plan.completion_ids, sorted=True, return_inverse=True)
+        num_valid_completions = int(unique_ids.numel())
+        counts_per_unique = torch.bincount(inverse, minlength=num_valid_completions).to(
+            dtype=torch.float32, device=self.device
+        )
+        entry_weights = 1.0 / (float(num_valid_completions) * counts_per_unique[inverse])
+
+        self.optimizer.zero_grad(set_to_none=True)
+
+        total_loss = 0.0
+        ratio_chunks: list[torch.Tensor] = []
+        outside_chunks: list[torch.Tensor] = []
+        active_chunks: list[torch.Tensor] = []
+        cur_seconds = 0.0
+        cur_peak_gib: float | None = None
+        bwd_seconds = 0.0
+        bwd_peak_gib: float | None = None
+        nonfinite_loss = False
+
+        old_log_probs_all = snapshot.old_scores.log_probs.detach().to(torch.float32)
+
+        for start in range(0, num_rows, chunk_size):
+            end = min(num_rows, start + chunk_size)
+            entry_mask = (plan.row_indices >= start) & (plan.row_indices < end)
+            if not bool(entry_mask.any().item()):
+                continue
+
+            entry_indices = torch.nonzero(entry_mask, as_tuple=False).squeeze(-1)
+            sub_plan = type(plan)(
+                masked_input_ids=plan.masked_input_ids[start:end],
+                attention_mask=plan.attention_mask[start:end],
+                row_indices=plan.row_indices[entry_indices] - start,
+                completion_ids=plan.completion_ids[entry_indices],
+                positions=plan.positions[entry_indices],
+                targets=plan.targets[entry_indices],
+                num_completions=plan.num_completions,
+                valid_completion_mask=plan.valid_completion_mask,
+                num_empty_completions=plan.num_empty_completions,
+                valid_token_counts=plan.valid_token_counts,
+            )
+
+            with self.timer.phase(
+                "current_logp",
+                prompt_index=snapshot.prompt_index,
+                mu_index=mu_index,
+                microbatch_start=start,
+            ) as cur_rec:
+                chunk_scores = self.method_hooks.score_plan(
+                    self.forward_logits_fn,
+                    sub_plan,
+                    microbatch_size=None,
+                )
+                log_ratio = chunk_scores.log_probs.to(torch.float32) - old_log_probs_all[entry_indices]
+                if max_log_ratio is not None:
+                    log_ratio = torch.clamp(log_ratio, min=-max_log_ratio, max=max_log_ratio)
+                ratio = torch.exp(log_ratio)
+                adv = advantages_tensor[chunk_scores.completion_ids]
+                unclipped = ratio * adv
+                clipped = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * adv
+                per_pos_loss = -torch.minimum(unclipped, clipped)
+                chunk_loss = (per_pos_loss * entry_weights[entry_indices]).sum()
+            cur_seconds = round(cur_seconds + float(cur_rec["seconds"]), 4)
+            cur_peak_gib = _merge_peak_gib(cur_peak_gib, cur_rec.get("peak_allocated_gib"))
+
+            chunk_loss_val = float(chunk_loss.detach().item())
+            if not math.isfinite(chunk_loss_val):
+                nonfinite_loss = True
+                self.optimizer.zero_grad(set_to_none=True)
+                del chunk_scores, log_ratio, ratio, unclipped, clipped, per_pos_loss, chunk_loss
+                break
+
+            with torch.no_grad():
+                ratio_det = ratio.detach()
+                ratio_chunks.append(ratio_det)
+                outside_chunks.append((ratio_det < 1.0 - clip_eps) | (ratio_det > 1.0 + clip_eps))
+                active_chunks.append(clipped.detach() < unclipped.detach())
+                total_loss += chunk_loss_val
+
+            with self.timer.phase(
+                "backward",
+                prompt_index=snapshot.prompt_index,
+                mu_index=mu_index,
+                microbatch_start=start,
+            ) as bwd_rec:
+                if self.use_amp_fp16:
+                    self.scaler.scale(chunk_loss).backward()
+                else:
+                    chunk_loss.backward()
+            bwd_seconds = round(bwd_seconds + float(bwd_rec["seconds"]), 4)
+            bwd_peak_gib = _merge_peak_gib(bwd_peak_gib, bwd_rec.get("peak_allocated_gib"))
+
+            del chunk_scores, log_ratio, ratio, unclipped, clipped, per_pos_loss, chunk_loss
+
+        if ratio_chunks:
+            all_ratios = torch.cat(ratio_chunks, dim=0)
+            all_outside = torch.cat(outside_chunks, dim=0)
+            all_active = torch.cat(active_chunks, dim=0)
+            mean_ratio = float(all_ratios.mean().item())
+            min_ratio = float(all_ratios.min().item())
+            max_ratio = float(all_ratios.max().item())
+            clip_fraction = float(all_outside.float().mean().item())
+            active_clip_fraction = float(all_active.float().mean().item())
+        else:
+            mean_ratio = min_ratio = max_ratio = clip_fraction = active_clip_fraction = 0.0
+
+        return {
+            "has_valid_completions": True,
+            "skip_reason": None,
+            "num_valid_completions": num_valid_completions,
+            "num_empty_completions": int(plan.num_completions) - num_valid_completions,
+            "num_valid_positions": num_entries,
+            "loss": float("nan") if nonfinite_loss else total_loss,
+            "mean_ratio": mean_ratio,
+            "min_ratio": min_ratio,
+            "max_ratio": max_ratio,
+            "clip_fraction": clip_fraction,
+            "active_clip_fraction": active_clip_fraction,
+            "current_logp_seconds": cur_seconds,
+            "current_logp_peak_gib": cur_peak_gib,
+            "backward_seconds": bwd_seconds,
+            "backward_peak_gib": bwd_peak_gib,
+            "nonfinite_loss": nonfinite_loss,
+        }
+
     def update_once(self, snapshot: RolloutSnapshot, mu_index: int) -> StepRecord:
         """Run one policy-gradient update step reusing the frozen ``snapshot``."""
         if self.state is not None:
@@ -889,84 +1092,156 @@ class RLTrainer:
         self.model.train()
         trainable_params = self._trainable_params()
         before_snapshot = snapshot_trainable_params(self.model)
-
-        with self.timer.phase(
-            "current_logp", prompt_index=snapshot.prompt_index, mu_index=mu_index
-        ) as cur_rec:
-            current_scores = self.method_hooks.score_plan(
-                self.forward_logits_fn,
-                snapshot.plan,
-                microbatch_size=self.config.estimator.microbatch_size,
-            )
-            advantages_tensor = torch.tensor(
-                snapshot.reward_summary.advantages,
-                dtype=torch.float32,
-                device=self.device,
-            )
-            loss_out = self.method_hooks.compute_policy_loss(
-                current_scores,
-                snapshot.old_scores,
-                advantages_tensor,
-                clip_eps=self.config.optimization.clip_eps,
-                max_log_ratio=self.config.optimization.max_log_ratio,
-            )
-        phase_seconds["current_logp"] = float(cur_rec["seconds"])
-        phase_vram["current_logp"] = cur_rec.get("peak_allocated_gib")
-
-        lr_before = float(self.optimizer.param_groups[0]["lr"])
-        record = StepRecord(
-            run_id=self.run_id,
-            estimator=self.config.estimator.name,
-            prompt_index=snapshot.prompt_index,
-            sample_id=snapshot.sample_id,
-            prompt_seed=snapshot.prompt_seed,
-            mu_index=mu_index,
-            global_step=global_step,
-            rewards=list(snapshot.reward_summary.rewards),
-            parse_statuses=list(snapshot.reward_summary.parse_statuses),
-            advantages=list(snapshot.reward_summary.advantages),
-            has_signal=snapshot.reward_summary.has_signal,
-            num_correct=snapshot.reward_summary.num_correct,
-            num_parsed=snapshot.reward_summary.num_parsed,
-            num_valid_completions=int(loss_out.num_valid_completions),
-            num_empty_completions=int(loss_out.num_empty_completions),
-            num_valid_positions=int(loss_out.num_valid_positions),
-            loss=float(loss_out.loss.detach().item()),
-            mean_ratio=float(loss_out.mean_ratio),
-            min_ratio=float(loss_out.min_ratio),
-            max_ratio=float(loss_out.max_ratio),
-            clip_fraction=float(loss_out.clip_fraction),
-            active_clip_fraction=float(loss_out.active_clip_fraction),
-            lr=lr_before,
-            phase_seconds=phase_seconds,
-            phase_peak_vram_gib=phase_vram,
+        advantages_tensor = torch.tensor(
+            snapshot.reward_summary.advantages,
+            dtype=torch.float32,
+            device=self.device,
+        )
+        scored_positions, old_logp_values, old_logp_mean, old_logp_min, old_logp_max = (
+            _extract_score_diagnostics(snapshot.plan, snapshot.old_scores)
         )
 
-        if not loss_out.has_valid_completions:
-            reason = loss_out.skip_reason or "empty_batch"
-            record.skip_reason = reason
-            self._increment_skip(reason)
-            if self.state is not None:
-                self.state.consecutive_no_real_update += 1
-            return record
+        chunk_size = self.config.estimator.microbatch_size
+        use_chunked_backward = bool(
+            chunk_size is not None
+            and hasattr(snapshot.plan, "row_indices")
+            and hasattr(snapshot.plan, "masked_input_ids")
+            and int(snapshot.plan.masked_input_ids.shape[0]) > int(chunk_size)
+        )
 
-        if record.loss is None or not math.isfinite(record.loss):
-            record.skip_reason = "nonfinite_loss"
-            self._increment_skip("nonfinite_loss")
-            if self.state is not None:
-                self.state.consecutive_no_real_update += 1
-            return record
+        lr_before = float(self.optimizer.param_groups[0]["lr"])
 
-        with self.timer.phase(
-            "backward", prompt_index=snapshot.prompt_index, mu_index=mu_index
-        ) as bwd_rec:
-            self.optimizer.zero_grad(set_to_none=True)
-            if self.use_amp_fp16:
-                self.scaler.scale(loss_out.loss).backward()
-            else:
-                loss_out.loss.backward()
-        phase_seconds["backward"] = float(bwd_rec["seconds"])
-        phase_vram["backward"] = bwd_rec.get("peak_allocated_gib")
+        if use_chunked_backward:
+            stats = self._run_chunked_microbatch_backward(snapshot, mu_index, advantages_tensor)
+            phase_seconds["current_logp"] = stats["current_logp_seconds"]
+            phase_vram["current_logp"] = stats["current_logp_peak_gib"]
+            phase_seconds["backward"] = stats["backward_seconds"]
+            phase_vram["backward"] = stats["backward_peak_gib"]
+
+            record = StepRecord(
+                run_id=self.run_id,
+                estimator=self.config.estimator.name,
+                prompt_index=snapshot.prompt_index,
+                sample_id=snapshot.sample_id,
+                prompt_seed=snapshot.prompt_seed,
+                mu_index=mu_index,
+                global_step=global_step,
+                rewards=list(snapshot.reward_summary.rewards),
+                parse_statuses=list(snapshot.reward_summary.parse_statuses),
+                advantages=list(snapshot.reward_summary.advantages),
+                has_signal=snapshot.reward_summary.has_signal,
+                num_correct=snapshot.reward_summary.num_correct,
+                num_parsed=snapshot.reward_summary.num_parsed,
+                num_valid_completions=int(stats["num_valid_completions"]),
+                num_empty_completions=int(stats["num_empty_completions"]),
+                num_valid_positions=int(stats["num_valid_positions"]),
+                scored_positions=scored_positions,
+                old_logp_values=old_logp_values,
+                old_logp_mean=old_logp_mean,
+                old_logp_min=old_logp_min,
+                old_logp_max=old_logp_max,
+                loss=float(stats["loss"]),
+                mean_ratio=float(stats["mean_ratio"]),
+                min_ratio=float(stats["min_ratio"]),
+                max_ratio=float(stats["max_ratio"]),
+                clip_fraction=float(stats["clip_fraction"]),
+                active_clip_fraction=float(stats["active_clip_fraction"]),
+                lr=lr_before,
+                phase_seconds=phase_seconds,
+                phase_peak_vram_gib=phase_vram,
+            )
+
+            if not stats["has_valid_completions"]:
+                reason = stats["skip_reason"] or "empty_batch"
+                record.skip_reason = reason
+                self._increment_skip(reason)
+                if self.state is not None:
+                    self.state.consecutive_no_real_update += 1
+                return record
+
+            if stats["nonfinite_loss"] or record.loss is None or not math.isfinite(record.loss):
+                record.skip_reason = "nonfinite_loss"
+                self._increment_skip("nonfinite_loss")
+                if self.state is not None:
+                    self.state.consecutive_no_real_update += 1
+                return record
+        else:
+            with self.timer.phase(
+                "current_logp", prompt_index=snapshot.prompt_index, mu_index=mu_index
+            ) as cur_rec:
+                current_scores = self.method_hooks.score_plan(
+                    self.forward_logits_fn,
+                    snapshot.plan,
+                    microbatch_size=self.config.estimator.microbatch_size,
+                )
+                loss_out = self.method_hooks.compute_policy_loss(
+                    current_scores,
+                    snapshot.old_scores,
+                    advantages_tensor,
+                    clip_eps=self.config.optimization.clip_eps,
+                    max_log_ratio=self.config.optimization.max_log_ratio,
+                )
+            phase_seconds["current_logp"] = float(cur_rec["seconds"])
+            phase_vram["current_logp"] = cur_rec.get("peak_allocated_gib")
+
+            record = StepRecord(
+                run_id=self.run_id,
+                estimator=self.config.estimator.name,
+                prompt_index=snapshot.prompt_index,
+                sample_id=snapshot.sample_id,
+                prompt_seed=snapshot.prompt_seed,
+                mu_index=mu_index,
+                global_step=global_step,
+                rewards=list(snapshot.reward_summary.rewards),
+                parse_statuses=list(snapshot.reward_summary.parse_statuses),
+                advantages=list(snapshot.reward_summary.advantages),
+                has_signal=snapshot.reward_summary.has_signal,
+                num_correct=snapshot.reward_summary.num_correct,
+                num_parsed=snapshot.reward_summary.num_parsed,
+                num_valid_completions=int(loss_out.num_valid_completions),
+                num_empty_completions=int(loss_out.num_empty_completions),
+                num_valid_positions=int(loss_out.num_valid_positions),
+                scored_positions=scored_positions,
+                old_logp_values=old_logp_values,
+                old_logp_mean=old_logp_mean,
+                old_logp_min=old_logp_min,
+                old_logp_max=old_logp_max,
+                loss=float(loss_out.loss.detach().item()),
+                mean_ratio=float(loss_out.mean_ratio),
+                min_ratio=float(loss_out.min_ratio),
+                max_ratio=float(loss_out.max_ratio),
+                clip_fraction=float(loss_out.clip_fraction),
+                active_clip_fraction=float(loss_out.active_clip_fraction),
+                lr=lr_before,
+                phase_seconds=phase_seconds,
+                phase_peak_vram_gib=phase_vram,
+            )
+
+            if not loss_out.has_valid_completions:
+                reason = loss_out.skip_reason or "empty_batch"
+                record.skip_reason = reason
+                self._increment_skip(reason)
+                if self.state is not None:
+                    self.state.consecutive_no_real_update += 1
+                return record
+
+            if record.loss is None or not math.isfinite(record.loss):
+                record.skip_reason = "nonfinite_loss"
+                self._increment_skip("nonfinite_loss")
+                if self.state is not None:
+                    self.state.consecutive_no_real_update += 1
+                return record
+
+            with self.timer.phase(
+                "backward", prompt_index=snapshot.prompt_index, mu_index=mu_index
+            ) as bwd_rec:
+                self.optimizer.zero_grad(set_to_none=True)
+                if self.use_amp_fp16:
+                    self.scaler.scale(loss_out.loss).backward()
+                else:
+                    loss_out.loss.backward()
+            phase_seconds["backward"] = float(bwd_rec["seconds"])
+            phase_vram["backward"] = bwd_rec.get("peak_allocated_gib")
 
         with self.timer.phase(
             "optimizer", prompt_index=snapshot.prompt_index, mu_index=mu_index
