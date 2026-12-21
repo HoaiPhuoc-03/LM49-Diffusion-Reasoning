@@ -64,12 +64,13 @@ Mọi cấu hình dưới đây đã được chốt nguyên bản trong [`confi
 
 ### 2.2. Dữ liệu huấn luyện & kiểm chứng toàn vẹn (SHA-256)
 
-- **Nguồn gốc**: GSM8K chính thức (`openai/grade-school-math` @ `3101c7d5072418e28b9008a6636bde82a006892c`), chuẩn bị bằng [`scripts/prepare_data.py`](../../scripts/prepare_data.py) của Kiệt, loại toàn bộ 20 câu dev E3 khỏi tập train.
-- **Vị trí dùng chung trên Drive**: `datasets/gsm8k-main-prepared/`.
+- **Nguồn gốc**: GSM8K chính thức, chuẩn bị bằng [`scripts/prepare_data.py`](../../scripts/prepare_data.py) của Kiệt, loại toàn bộ 20 câu dev E3 khỏi tập train. Hai tham chiếu nguồn — GitHub `openai/grade-school-math` @ `3101c7d5072418e28b9008a6636bde82a006892c` (dùng trong notebook của Thi/Phước) và Hugging Face `openai/gsm8k` @ `e53f048856ff4f594e959d75785d2c2d37b678ee` (ghi trong `manifest.json` trên Drive của Kiệt và `METHOD_CHECKS.md` của Phong) — **trùng khớp nội dung 100% tới từng byte** (cùng mã SHA-256 ở cả 3 tập).
+- **Vị trí dùng chung trên Drive**: [`datasets/gsm8k-main-prepared/`](https://drive.google.com/drive/folders/1gNklV18ARsl3K8BosRn9cPxS9i7dNEG7).
 - **SHA-256 bắt buộc khớp trước khi chạy**:
   - `train.jsonl` (7.453 mẫu): `8c14a7cafa413a23f4abec8f29d2be0225218792b7b32c1a00502b20e9384496`
   - `dev.jsonl` (20 mẫu E3): `8d5c4a45696ca8b9fb7f3a9f87a9eee1d1192b3052001d1540813a6e634f0f70`
   - `test.jsonl` (1.319 mẫu): `2f49381fa533cbe07e321e40431def85636385133cc7284a9f8c2226b2747c2a`
+  - `test_200_seed42.jsonl` (200 mẫu test cố định): `0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff`
 - **Quy mô & thứ tự train**: `data.max_prompts: 480`, `data.shuffle_seed: 42`, `data.max_prompt_length: 200`, `data.overlong_policy: warn`. Cả 2 nhánh dùng **cùng 480 prompt và cùng thứ tự** (`prompt_order_sha256` ghi trong `summary.json`).
 
 ### 2.3. Siêu tham số sinh rollout, ước lượng, tối ưu & checkpoint ([`configs/train.yaml`](../../configs/train.yaml))
@@ -111,7 +112,9 @@ Mọi cấu hình dưới đây đã được chốt nguyên bản trong [`confi
     - Thời gian đánh giá: ~4,2–5,0 giờ GPU / checkpoint (chạy song song 2 checkpoint trên Kaggle T4 × 2 chỉ mất ~4,5–5 giờ wall-clock).
     - Độ rộng bán khoảng tin cậy Wilson 95% quanh mức accuracy ~70% là ±6,2% — đủ ý nghĩa thống kê cho ACL Short Paper kết hợp kiểm định ghép cặp McNemar exact test trên cùng 200 ID.
 - **Khóa danh sách 200 câu test**:
-  - Tập ID cố định (`test_200_seed42.jsonl`) do Kiệt xuất, lưu lên Drive `datasets/gsm8k-main-prepared/` và ghi nhận SHA-256 vào mục 6 trước khi bắt đầu đánh giá.
+  - Tập con cố định **`test_200_seed42.jsonl`** (200 câu, trích tất định từ `test.jsonl` 1.319 câu bằng `random.Random(42).sample(rows, 200)`, sắp xếp tăng dần theo `source_index`, ID từ `main/test/1` tới `main/test/1316`, đã kiểm tra 200/200 gold reference hợp lệ với bộ chấm chung).
+  - **Vị trí lưu chung trên Drive**: [`datasets/gsm8k-main-prepared/`](https://drive.google.com/drive/folders/1gNklV18ARsl3K8BosRn9cPxS9i7dNEG7) → `test_200_seed42.jsonl` (`197.239` bytes).
+  - **SHA-256 bắt buộc khớp**: `0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff`.
   - **Không thay đổi tập 200 câu** sau khi đã xem kết quả bất kỳ mô hình nào.
 
 ### 3.2. Ba mô hình đánh giá & chỉ số bắt buộc
@@ -122,11 +125,15 @@ Mọi cấu hình dưới đây đã được chốt nguyên bản trong [`confi
 2. **`Sampled PKL`**: Checkpoint cuối (sau 480 prompt) của nhánh `--estimator sampled_pkl` (`K = 8`).
 3. **`Adapted Diffu-GRPO`**: Checkpoint cuối (sau 480 prompt) của nhánh `--estimator mean_field`.
 
-> **Lưu ý provenance khi chạy song song trên Kaggle T4 × 2**: `scripts/generate_evaluation.py` ghi `"device": args.device` vào metadata và `compare_runs.py` kiểm tra đồng nhất metadata này giữa các mô hình. Khi chạy song song 2 GPU, luôn truyền **`--device 0`** cho mọi tiến trình và tách GPU bằng biến môi trường `CUDA_VISIBLE_DEVICES=0` / `CUDA_VISIBLE_DEVICES=1`.
+> **Quy tắc provenance & đường dẫn adapter bắt buộc cho `scripts/generate_evaluation.py` & `scripts/compare_runs.py`**:
+> 1. **Không tách file `test_200_seed42.jsonl` thành nhiều mảnh (ví dụ 100 + 100 câu)**: `generate_evaluation.py` băm toàn bộ file `--data` vào `dataset_sha256` và `compare_runs.py` từ chối mọi lượt trộn hoặc lệch `dataset_sha256`. Mỗi mô hình bắt buộc chạy trọn nguyên file `test_200_seed42.jsonl` trên 1 GPU (~4,2–5,0 giờ/mô hình, gọn trong phiên 12h).
+> 2. **Luôn truyền `--device 0`** cho mọi tiến trình và tách GPU bằng biến môi trường `CUDA_VISIBLE_DEVICES=0` / `CUDA_VISIBLE_DEVICES=1` (vì `device` nằm trong metadata đối chiếu của `compare_runs.py`).
+> 3. **Không truyền `--max-prompt-tokens`** (giữ mặc định `None`) để không từ chối câu test dài >200 token.
+> 4. **Đường dẫn bàn giao adapter cuối**: Với `max_prompts = 480` và `save_every_prompts = 20` (`480 % 20 == 0`), `RLTrainer` lưu checkpoint cuối tại `<run_dir>/checkpoints/step_0480/` (không tạo thư mục `final/`), và các file trọng số PEFT (`adapter_config.json`, `adapter_model.safetensors`, `meta.json`) nằm trong thư mục con **`checkpoints/step_0480/adapter/`**. Phong & Thi tải đúng thư mục `adapter/` này lên Drive `checkpoints/<run_id>/adapter/`, và Kiệt truyền trực tiếp đường dẫn chứa `adapter_config.json` đó vào cờ `--adapter`.
 
 Các chỉ số bắt buộc trong báo cáo (`RESULTS_AND_ANALYSIS.md`):
 - Accuracy (`exact_match`), Wilson 95% CI, Parse rate (`ok / 200`) và phân rã trạng thái (`ok`, `parse_error`, `invalid`, `conflict`).
-- So sánh ghép cặp (`scripts/compare_runs.py --baseline Base --expected-ids ...`): bảng chéo 2×2 (`both_correct`, `both_incorrect`, `corrected`, `regressed`), `delta_percentage_points` và giá trị $p$ của **McNemar exact test** cho cả 3 cặp (`Sampled PKL` vs `Base`, `Adapted Diffu-GRPO` vs `Base`, `Sampled PKL` vs `Adapted Diffu-GRPO`).
+- So sánh ghép cặp: Kiệt chạy `scripts/compare_runs.py` 2 lần (`--baseline Base` và `--baseline Adapted-Diffu-GRPO`, kèm `--expected-ids test_200_seed42.jsonl`) để xuất đủ bảng chéo 2×2 (`both_correct`, `both_incorrect`, `corrected`, `regressed`, `delta_percentage_points`) cho cả 3 cặp (`Sampled PKL` vs `Base`, `Adapted Diffu-GRPO` vs `Base`, `Sampled PKL` vs `Adapted Diffu-GRPO`). Từ file `comparison.json` đó, Phước tính **Wilson 95% CI**, **McNemar exact test ($p$-value)** và **paired bootstrap 95% CI** bằng script CPU khi tổng hợp `RESULTS_AND_ANALYSIS.md`.
 - Phân tích định tính ít nhất 3–5 ví dụ đổi từ sai → đúng và đúng → sai.
 - **Phạm vi tiếng Việt**: Không dùng dữ liệu `CV11` từ bài giữa kỳ (khác bài toán và phân phối). Thí nghiệm chính giữ nguyên GSM8K tiếng Anh chuẩn PADRE; chỉ cân nhắc bổ sung bảng phụ zero-shot tiếng Việt (20–30 câu toán sạch) nếu còn dư quota GPU và thời gian sau khi hoàn tất 100% đánh giá chính.
 
@@ -144,10 +151,10 @@ Các chỉ số bắt buộc trong báo cáo (`RESULTS_AND_ANALYSIS.md`):
 | Hạng mục | Cấu hình chạy trên Kaggle T4 × 2 | Dự toán wall-clock | Số phiên 12h | Phụ trách chạy |
 |---|---|---:|---:|---|
 | **1. Train chính 2 nhánh song song (480 prompt/nhánh)** | GPU 0: `sampled_pkl` (`K=8, mb=2`) · GPU 1: `mean_field` (`scale=32768`) | **9,5 – 10,5 giờ** | 1 phiên *(có resume nếu bị ngắt)* | Phong & Thi (hoặc chạy chung 1 phiên T4×2) |
-| **2. Eval `Base` + `Sampled PKL` (200 câu test)** | GPU 0: `Base` · GPU 1: `Sampled PKL` (song song) | **4,2 – 5,0 giờ** | 1 phiên | Kiệt |
-| **3. Eval `Adapted Diffu-GRPO` (200 câu test)** | GPU 0: 100 câu đầu · GPU 1: 100 câu sau (song song, gộp JSONL) | **2,1 – 2,5 giờ** | 1 phiên | Kiệt |
+| **2. Eval `Base` + `Sampled PKL` (200 câu test)** | GPU 0: `Base` (đủ 200 câu) · GPU 1: `Sampled PKL` (đủ 200 câu, song song; đều dùng `--device 0`) | **4,2 – 5,0 giờ** | 1 phiên | Kiệt |
+| **3. Eval `Adapted Diffu-GRPO` (200 câu test)** | 1 GPU: `Adapted Diffu-GRPO` chạy trọn file `test_200_seed42.jsonl` *(không tách 100+100 để khớp `dataset_sha256`)* | **4,2 – 5,0 giờ** | 1 phiên | Kiệt |
 | **4. Dự phòng (resume / lỗi mạng / kiểm tra 5–10 đề đầu)** | — | **~3 – 4 giờ** | — | Cả nhóm |
-| **Tổng ngân sách dự kiến** | — | **~19 – 22 giờ wall-clock** | **3 phiên** | Dư thoải mái trong quỹ 30h/tuần/tài khoản |
+| **Tổng ngân sách dự kiến** | — | **~21 – 24,5 giờ wall-clock** | **3 phiên** | Dư thoải mái trong quỹ 30h/tuần/tài khoản |
 
 > **Lưu ý an toàn khi chạy phiên 10 giờ**:
 > - Với `save_every_prompts: 20`, checkpoint mới được ghi sau mỗi ~24 phút vào `checkpoints/step_XXXX/` và cập nhật `checkpoints/latest.json`.
@@ -157,7 +164,9 @@ Các chỉ số bắt buộc trong báo cáo (`RESULTS_AND_ANALYSIS.md`):
 
 ## 5. Quy trình kiểm tra 5–10 đề đầu (Nhiệm vụ 4) & Điều kiện dừng khẩn cấp
 
-### 5.1. Lệnh chạy chuẩn dùng chung (bắt buộc dùng `scripts/train.py`, không dùng script riêng)
+### 5.1. Lệnh chạy chuẩn dùng chung (bắt buộc dùng `scripts/train.py` + `configs/train.yaml`)
+
+> **Lưu ý thống nhất nhánh `Sampled PKL`**: Cả 2 lượt huấn luyện chính bắt buộc dùng [`scripts/train.py`](../../scripts/train.py) và [`configs/train.yaml`](../../configs/train.yaml) (`K = 8, microbatch_size = 2, grad_scaler_init_scale = 32768.0`, prompt chuẩn E3 của Kiệt). Không dùng `scripts/train_sampled_pkl.py` hay `configs/sampled_pkl.yaml` (`K = 4`, chỉ dùng cho kiểm thử CPU Task B). Checkpoint cuối sau 480 prompt nằm tại `<OUTPUT_DIR>/<run_id>/checkpoints/step_0480/adapter/`.
 
 ```bash
 # GPU 0 — Nhánh Sampled PKL (K = 8, microbatch_size = 2)
@@ -203,4 +212,4 @@ Phước, Phong và Thi cùng rà `metrics.jsonl` và `rollouts.jsonl` của 5�
 | **Phước** | Code tích hợp, microbatch backward `K = 8`, test CPU 82/82 sau merge đủ 4 nhánh, smoke Kaggle `K = 8` PASS, chốt giao thức | **Đã hoàn tất** | Nhánh `phuoc/feature/main-tmp`, [Kaggle v1](https://www.kaggle.com/code/hoaiphuoc03/lm49-phase2-k8-smoke) |
 | **Thi** | Runtime check 5/5, E5 `K = 1` & Resume trên T4, đo chi phí thực tế | **Đã hoàn tất** | Nhánh `thi/feature/llada-runtime` (`5734cdc`), [`E5_AND_RUNTIME.md`](./E5_AND_RUNTIME.md) |
 | **Phong** | Kiểm chứng công thức, phân tích E5 `K = 1`, bổ sung `summarize_token_scores` & `accumulate_policy_loss_microbatched`, Method Notes ACL | **Đã hoàn tất Task B** *(đã merge)* | Nhánh `phong/feature/token-estimators` (`55a164e`), [`METHOD_CHECKS.md`](./METHOD_CHECKS.md) *(lưu ý Task C chạy `K = 8` theo `configs/train.yaml`)* |
-| **Kiệt** | Đọc thủ công 40/40 lời giải E5 (0 lệch), CLI sinh eval có resume (`generate_evaluation.py`) & `compare_runs.py --baseline` | **Đã hoàn tất Task B** *(đã merge)* | Nhánh `kiet/feature/evaluation-integration` (`f05170e`), [`KIET_E5_REVIEW.md`](./KIET_E5_REVIEW.md) · Chờ up `test_200_seed42.jsonl` SHA-256 trước khi eval |
+| **Kiệt** | Đọc thủ công 40/40 lời giải E5 (0 lệch), CLI sinh eval có resume (`generate_evaluation.py`) & `compare_runs.py --baseline` | **Đã hoàn tất Task B** *(đã merge)* | Nhánh `kiet/feature/evaluation-integration` (`f05170e`), [`KIET_E5_REVIEW.md`](./KIET_E5_REVIEW.md) · Đã khóa `test_200_seed42.jsonl` (`SHA-256: 0420bfb8...45cff`) trên Drive |
