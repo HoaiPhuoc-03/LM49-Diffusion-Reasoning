@@ -1,7 +1,7 @@
 # Giao thức thực nghiệm Giai đoạn 2 (EXPERIMENT_PROTOCOL)
 
 - **Chủ trì tổng hợp**: Phước (Integrator / Trainer)
-- **Nhánh tích hợp**: `phuoc/feature/e5-integration` (mã nguồn đã kiểm định tại `427df58`)
+- **Nhánh tích hợp**: `phuoc/feature/main-tmp` *(đổi tên từ `phuoc/feature/e5-integration`, mã nguồn đã kiểm định tại `427df58`)*
 - **Ngày cập nhật**: 21/12/2026
 - **Mục đích**: Tổng hợp biên bản E5, Resume và Smoke `K = 8, microbatch_size = 2`, đồng thời **khóa cố định** quy mô dữ liệu, siêu tham số, ngân sách GPU, tiêu chí kiểm tra 5–10 đề đầu và quy trình đánh giá trước khi merge vào `main` để chạy 2 lượt huấn luyện chính thức (`Sampled PKL` vs `Adapted Diffu-GRPO`).
 
@@ -198,7 +198,7 @@ Phước, Phong và Thi cùng rà `metrics.jsonl` và `rollouts.jsonl` của 5�
 
 | Thành viên | Hạng mục xác nhận | Trạng thái | Ghi chú / Mã kiểm chứng |
 |---|---|---|---|
-| **Phước** | Code tích hợp, microbatch backward `K = 8`, test CPU 74/74, smoke Kaggle `K = 8` PASS, chốt tài liệu giao thức | **Đã hoàn tất** | Nhánh `phuoc/feature/e5-integration` (`427df58`), [Kaggle v1](https://www.kaggle.com/code/hoaiphuoc03/lm49-phase2-k8-smoke) |
+| **Phước** | Code tích hợp, microbatch backward `K = 8`, test CPU 74/74, smoke Kaggle `K = 8` PASS, chốt tài liệu giao thức | **Đã hoàn tất** | Nhánh `phuoc/feature/main-tmp` (`427df58`), [Kaggle v1](https://www.kaggle.com/code/hoaiphuoc03/lm49-phase2-k8-smoke) |
 | **Thi** | Runtime check 5/5, E5 `K = 1` & Resume trên T4, đo chi phí thực tế | **Đã hoàn tất** | Nhánh `thi/feature/llada-runtime` (`5734cdc`), [`E5_AND_RUNTIME.md`](./E5_AND_RUNTIME.md) |
 | **Phong** | Xác nhận nhanh log `scored_positions`, `old_logp`, `grad_norm`, microbatch trên kết quả smoke `K = 8` | **Chờ duyệt nhanh** | [Drive `phase2_k8_smoke_phuoc`](https://drive.google.com/drive/folders/1jTPcYfMFJnFMNTB0oYN3p7pXnnF4nmb1) |
 | **Kiệt** | (1) Đọc thủ công 1–2 nhóm thưởng hỗn hợp từ `rollouts.jsonl`; (2) Chốt danh sách & SHA-256 tập `200` câu test cố định (`seed = 42`) | **Chờ chốt** | `test_200_seed42.jsonl` SHA-256: *(điền ngay khi Kiệt gửi)* |
