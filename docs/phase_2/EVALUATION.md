@@ -34,11 +34,34 @@ Compare at least two runs with:
 ```powershell
 python scripts/compare_runs.py `
   Base=base.jsonl Adapted-Diffu-GRPO=adapted.jsonl Sampled-PKL=sampled.jsonl `
+  --baseline Base `
   --expected-ids <Drive-export-of-eval-ids.jsonl> `
   --output comparison.json
 ```
 
 The comparison rejects duplicate IDs, missing/extra IDs between runs, and differing references. Pass `--expected-ids` for final results to also detect IDs omitted by all runs. It reports metrics over the fixed ID set and preserves each raw completion in the per-ID table. Use identical IDs, prompt/chat template, parser, and generation settings for all three checkpoints.
+
+With `--baseline Base`, the paired summary also counts both-correct, both-incorrect, corrected and regressed examples. The accuracy change in percentage points is `100 * (corrected - regressed) / N`. Generated runs carry provenance, and comparison rejects differing settings or mixed configurations. Inspect the per-ID table to select 6–10 errors and 2–3 illustrative examples for the report.
+
+## Resumable generation
+
+On the integrated branch with Thi's runtime and CUDA dependencies installed, use the same prepared dataset and seed for all runs. The following commands use the E3 evaluation preset in `configs/model.yaml`. Confirm the final evaluation scope and seed with the group before running the final comparison.
+
+```powershell
+python scripts/generate_evaluation.py --data <prepared-test.jsonl> --base --seed 42 --output <results>/base.jsonl
+python scripts/generate_evaluation.py --data <prepared-test.jsonl> --adapter <final-adapted-dir> --seed 42 --output <results>/adapted.jsonl
+python scripts/generate_evaluation.py --data <prepared-test.jsonl> --adapter <final-pkl-dir> --seed 42 --output <results>/sampled.jsonl
+```
+
+Rerun the same command to skip completed IDs. Each completed record is flushed to disk with its raw prediction, score, generation statistics, seed and run identity. The identity includes dataset content, model configuration, adapter file hashes and relevant code hashes. Use one writer per output file. A partial final JSONL line is rejected for manual recovery. Preserve the file and remove only the incomplete tail after checking it. Use a separate output file for each checkpoint.
+
+## E5 handoff and verification limits
+
+Thi's `docs/phase_2/E5_AND_RUNTIME.md` documents runtime, E5 and adapter reload results. The [shared outputs](https://drive.google.com/drive/folders/1oXfyv79UWSY1y9M0TFxr8ui1DAVUyECw) contain the rollout evidence. E5 adapters are smoke-test artifacts and must not be used as final checkpoints.
+
+The strict scorer rejects `\boxed{240} minutes` when the answer is expected to be numeric alone. This can change whether a rollout group has mixed rewards. Agree on any parser change with Phước because training rewards use the same scorer. Until then, retain the shared scorer. Inspect mixed-reward E5 groups against the saved raw rollouts.
+
+The CPU tests cover E3 scoring, simulated interruption and resume, configuration mismatch, duplicate IDs, and paired counts. Real LLaDA generation through the new evaluation CLI and the final three-checkpoint comparison still require the integrated runtime and GPU. No final accuracy claims can be made from these CPU checks.
 
 ## Current verification and remaining handoffs
 

@@ -33,10 +33,13 @@ def verify_expected_ids(records: Sequence[Mapping[str, Any]], expected_ids: Sequ
 def compare_runs(
     runs: Mapping[str, Sequence[Mapping[str, Any]]],
     expected_ids: Sequence[str] | None = None,
+    baseline: str | None = None,
 ) -> dict[str, Any]:
     """Compute metrics over the exact shared ID set, rejecting incomplete runs."""
     if len(runs) < 2:
         raise ValueError("comparison requires at least two runs")
+    if baseline is not None and baseline not in runs:
+        raise ValueError(f"unknown baseline: {baseline}")
     indexed = {name: index_by_id(rows, name) for name, rows in runs.items()}
     shared_ids = set(next(iter(indexed.values())))
     if not shared_ids:
@@ -48,6 +51,26 @@ def compare_runs(
             raise ValueError(
                 f"{name} ID set differs: missing={sorted(missing)[:5]}, extra={sorted(extra)[:5]}"
             )
+    # Generated runs carry provenance. Compare everything except the adapter identity.
+    from lm49.evaluation.generation import canonical_hash
+
+    provenance = []
+    for name, records in indexed.items():
+        run_values = [row.get("run") for row in records.values()]
+        if all(value is None for value in run_values):
+            provenance.append(None)
+            continue
+        if any(not isinstance(value, dict) for value in run_values):
+            raise ValueError(f"{name} has incomplete run provenance")
+        if len({canonical_hash(value) for value in run_values}) != 1:
+            raise ValueError(f"{name} mixes run configurations")
+        run = dict(run_values[0])
+        config = dict(run.get("config", {}))
+        config.pop("adapter_sha256", None)
+        run["config"] = config
+        provenance.append(canonical_hash(run))
+    if len(set(provenance)) != 1:
+        raise ValueError("runs have different evaluation settings or missing provenance")
     if expected_ids is not None:
         expected_id_set = set(expected_ids)
         if len(expected_id_set) != len(expected_ids) or not expected_id_set:
@@ -80,6 +103,18 @@ def compare_runs(
                 "correct": evaluated["correct"],
             }
         rows.append(item)
+    paired = {}
+    if baseline is not None:
+        for name in runs:
+            if name == baseline:
+                continue
+            counts = {"both_correct": 0, "both_incorrect": 0, "corrected": 0, "regressed": 0}
+            for sample_id in ordered_ids:
+                before = evaluated_by_run[baseline][sample_id]["correct"]
+                after = evaluated_by_run[name][sample_id]["correct"]
+                key = ("both_correct" if after else "regressed") if before else ("corrected" if after else "both_incorrect")
+                counts[key] += 1
+            paired[name] = {**counts, "delta_percentage_points": 100 * (counts["corrected"] - counts["regressed"]) / len(ordered_ids)}
     return {
         "metric": "numeric_exact_match",
         "examples": len(ordered_ids),
@@ -91,5 +126,7 @@ def compare_runs(
             }
             for name, result in results.items()
         },
+        "baseline": baseline,
+        "paired": paired,
         "items": rows,
     }
