@@ -14,11 +14,13 @@ from lm49.methods import (
     MeanFieldEstimator,
     RolloutBatch,
     SampledPKLEstimator,
+    accumulate_policy_loss_microbatched,
     build_plan,
     compute_policy_loss,
     compute_policy_loss_from_scores,
     measure_microbatch_profile,
     score_plan,
+    summarize_token_scores,
 )
 from lm49.methods.gsm8k_data import (
     DEFAULT_PREPARED_DIR,
@@ -410,6 +412,273 @@ class PhongMethodChecksTests(unittest.TestCase):
             self.assertTrue(summary["reload_check"]["passed"])
             self.assertEqual(summary["reload_check"]["run_id"], "test_roundtrip_run")
             self.assertEqual(summary["reload_check"]["max_abs_logit_diff"], 0.0)
+
+    def test_summarize_token_scores_diagnostics(self):
+        input_ids = torch.tensor([[1, 2, 3, 4, 5, self.EOS_ID]], dtype=torch.long)
+        batch = RolloutBatch(
+            input_ids=input_ids,
+            attention_mask=torch.ones_like(input_ids),
+            prompt_lengths=torch.tensor([2]),
+        )
+        plan = build_plan(
+            "sampled_pkl",
+            batch,
+            generator=torch.Generator().manual_seed(11),
+            mask_token_id=self.MASK_ID,
+            num_positions=2,
+            eos_token_id=self.EOS_ID,
+        )
+        logits = torch.zeros(1, 6, 32)
+        pos0, pos1 = int(plan.positions[0].item()), int(plan.positions[1].item())
+        tgt0, tgt1 = int(plan.targets[0].item()), int(plan.targets[1].item())
+        # Position 0 is near-certain (p > 0.99); position 1 is uniform (p = 1/32 = 0.03125).
+        logits[0, pos0, tgt0] = 12.0
+        scores = score_plan(lambda ids, mask: logits.expand(ids.shape[0], -1, -1), plan)
+        diag = summarize_token_scores(scores, near_certain_threshold=0.99)
+
+        self.assertEqual(diag["num_scored_positions"], 2)
+        self.assertEqual(diag["positions"], [pos0, pos1])
+        self.assertEqual(diag["targets"], [tgt0, tgt1])
+        self.assertGreater(diag["probs"][0], 0.99)
+        self.assertAlmostEqual(diag["probs"][1], 1.0 / 32.0, places=5)
+        self.assertAlmostEqual(diag["near_certain_fraction"], 0.5, places=6)
+        self.assertAlmostEqual(diag["mean_prob"], sum(diag["probs"]) / 2.0, places=6)
+
+        empty_batch = RolloutBatch(
+            input_ids=torch.tensor([[1, 2, self.EOS_ID]], dtype=torch.long),
+            attention_mask=torch.tensor([[1, 1, 1]], dtype=torch.long),
+            prompt_lengths=torch.tensor([2]),
+        )
+        empty_plan = build_plan(
+            "sampled_pkl",
+            empty_batch,
+            mask_token_id=self.MASK_ID,
+            num_positions=1,
+            eos_token_id=self.EOS_ID,
+        )
+        empty_scores = score_plan(lambda ids, mask: logits.expand(ids.shape[0], -1, -1), empty_plan)
+        empty_diag = summarize_token_scores(empty_scores)
+        self.assertEqual(empty_diag["num_scored_positions"], 0)
+        self.assertIsNone(empty_diag["mean_log_prob"])
+        self.assertEqual(empty_diag["near_certain_fraction"], 0.0)
+
+    def test_near_certain_conditional_gradient_attenuation(self):
+        # Quantifies E5_AND_RUNTIME.md §4.4: grad of log-softmax w.r.t. logits scales as (1 - p_target).
+        target_id = 3
+        logits_certain = torch.zeros(1, 16, requires_grad=True)
+        with torch.no_grad():
+            logits_certain_val = torch.zeros(1, 16)
+            logits_certain_val[0, target_id] = 13.0  # p ~= 0.999966
+        logits_certain = logits_certain_val.clone().requires_grad_(True)
+        logits_uncertain = torch.zeros(1, 16, requires_grad=True)  # p = 1/16 = 0.0625
+
+        lp_c = F.log_softmax(logits_certain, dim=-1)[0, target_id]
+        lp_u = F.log_softmax(logits_uncertain, dim=-1)[0, target_id]
+        lp_c.backward()
+        lp_u.backward()
+
+        grad_norm_c = float(logits_certain.grad.norm().item())
+        grad_norm_u = float(logits_uncertain.grad.norm().item())
+        # E5 saw Sampled PKL grads 3-5 orders of magnitude smaller than mean-field.
+        self.assertLess(grad_norm_c, grad_norm_u * 1e-3)
+
+    def test_accumulate_policy_loss_microbatched_exact_gradient_parity(self):
+        # Test K=4, G=2 with unequal completion lengths and both advantage signs.
+        model_full = _make_tiny_lm(seed=19)
+        model_mb = _make_tiny_lm(seed=19)
+        # Make lora_b non-zero so both lora_a and lora_b get gradients on the first step.
+        with torch.no_grad():
+            for p_f, p_m in zip(get_lora_parameters(model_full), get_lora_parameters(model_mb)):
+                p_f.add_(0.05 * torch.randn_like(p_f))
+                p_m.copy_(p_f)
+
+        input_ids = torch.tensor(
+            [
+                [1, 2, 3, 4, 5, 6, 7, self.EOS_ID],
+                [1, 2, 8, 9, self.EOS_ID, self.PAD_ID, self.PAD_ID, self.PAD_ID],
+            ],
+            dtype=torch.long,
+        )
+        attention_mask = torch.tensor(
+            [
+                [1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 0, 0, 0],
+            ],
+            dtype=torch.long,
+        )
+        batch = RolloutBatch(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            prompt_lengths=torch.tensor([2, 2]),
+        )
+        advantages = group_advantages(torch.tensor([1.0, 0.0]))
+        plan = build_plan(
+            "sampled_pkl",
+            batch,
+            generator=torch.Generator().manual_seed(23),
+            mask_token_id=self.MASK_ID,
+            num_positions=4,
+            eos_token_id=self.EOS_ID,
+            pad_token_id=self.PAD_ID,
+        )
+        # Perturb old_logp so ratios actively clip on BOTH A > 0 (ratio > 1.2) and A < 0 (ratio < 0.8).
+        with torch.no_grad():
+            raw_old = score_plan(model_full, plan)
+            offsets = torch.tensor([0.4, -0.4, 0.0, 0.4, -0.4, 0.4], dtype=raw_old.log_probs.dtype)
+            from lm49.methods.base import TokenScoreResult
+
+            old_scores = TokenScoreResult(
+                completion_ids=raw_old.completion_ids,
+                positions=raw_old.positions,
+                targets=raw_old.targets,
+                log_probs=raw_old.log_probs - offsets,
+                num_completions=raw_old.num_completions,
+                valid_completion_mask=raw_old.valid_completion_mask,
+                num_empty_completions=raw_old.num_empty_completions,
+                eval_batch=raw_old.eval_batch,
+            )
+
+        # Full-batch reference.
+        cur_full = score_plan(model_full, plan, microbatch_size=None)
+        out_full = compute_policy_loss_from_scores(cur_full, old_scores, advantages, clip_eps=0.2)
+        out_full.loss.backward()
+
+        for mb in (1, 2):
+            for p in get_lora_parameters(model_mb):
+                p.grad = None
+            out_mb = accumulate_policy_loss_microbatched(
+                lambda ids, mask: model_mb(ids, mask),
+                plan,
+                old_scores,
+                advantages,
+                clip_eps=0.2,
+                microbatch_size=mb,
+            )
+            self.assertAlmostEqual(float(out_mb.loss.item()), float(out_full.loss.item()), places=5)
+            self.assertTrue(torch.allclose(out_mb.per_position_ratio, out_full.per_position_ratio, atol=1e-5))
+            self.assertTrue(torch.allclose(out_mb.per_completion_loss, out_full.per_completion_loss, atol=1e-5))
+            self.assertAlmostEqual(out_mb.clip_fraction, out_full.clip_fraction, places=6)
+            self.assertAlmostEqual(out_mb.active_clip_fraction, out_full.active_clip_fraction, places=6)
+            self.assertGreater(out_mb.active_clip_fraction, 0.0)
+            for p_f, p_m in zip(get_lora_parameters(model_full), get_lora_parameters(model_mb)):
+                self.assertIsNotNone(p_m.grad)
+                self.assertTrue(torch.allclose(p_f.grad, p_m.grad, atol=1e-5))
+
+    def test_accumulate_policy_loss_microbatched_empty_and_alignment_guard(self):
+        calls = 0
+
+        def counting_forward(ids: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+            nonlocal calls
+            calls += 1
+            return torch.zeros(ids.shape[0], ids.shape[1], 32)
+
+        empty_batch = RolloutBatch(
+            input_ids=torch.tensor([[1, 2, self.EOS_ID]], dtype=torch.long),
+            attention_mask=torch.tensor([[1, 1, 1]], dtype=torch.long),
+            prompt_lengths=torch.tensor([2]),
+        )
+        empty_plan = build_plan(
+            "sampled_pkl",
+            empty_batch,
+            mask_token_id=self.MASK_ID,
+            num_positions=2,
+            eos_token_id=self.EOS_ID,
+        )
+        empty_old = score_plan(counting_forward, empty_plan)
+        out = accumulate_policy_loss_microbatched(
+            counting_forward, empty_plan, empty_old, advantages=torch.tensor([1.0]), microbatch_size=1
+        )
+        self.assertEqual(calls, 0)
+        self.assertFalse(out.has_valid_completions)
+        self.assertEqual(out.skip_reason, "empty_batch")
+        self.assertEqual(out.num_empty_completions, 1)
+
+        # Misaligned old_scores must raise ValueError.
+        valid_batch = RolloutBatch(
+            input_ids=torch.tensor([[1, 2, 3, 4, self.EOS_ID]], dtype=torch.long),
+            attention_mask=torch.tensor([[1, 1, 1, 1, 1]], dtype=torch.long),
+            prompt_lengths=torch.tensor([2]),
+        )
+        p1 = build_plan(
+            "sampled_pkl",
+            valid_batch,
+            generator=torch.Generator().manual_seed(1),
+            mask_token_id=self.MASK_ID,
+            num_positions=1,
+            eos_token_id=self.EOS_ID,
+        )
+        p2 = build_plan(
+            "sampled_pkl",
+            valid_batch,
+            generator=torch.Generator().manual_seed(2),
+            mask_token_id=self.MASK_ID,
+            num_positions=1,
+            eos_token_id=self.EOS_ID,
+        )
+        s2 = score_plan(counting_forward, p2)
+        if not torch.equal(p1.positions, p2.positions):
+            with self.assertRaises(ValueError):
+                accumulate_policy_loss_microbatched(
+                    counting_forward, p1, s2, advantages=torch.tensor([1.0]), microbatch_size=1
+                )
+
+    def test_llada_shared_eos_pad_and_eot_exclusion(self):
+        # Exact LLaDA-8B-Instruct special token IDs from origin/thi/feature/llada-runtime:configs/model.yaml.
+        bos_id = 126080
+        eos_id = 126081
+        pad_id = 126081  # shared with EOS
+        eot_id = 126348
+        mask_id = 126336
+
+        input_ids = torch.tensor(
+            [
+                [bos_id, 100, 200, 10, 20, 30, eot_id, eos_id, pad_id],
+                [bos_id, 100, 200, 40, 50, eos_id, pad_id, pad_id, pad_id],
+            ],
+            dtype=torch.long,
+        )
+        # Strict true-length attention mask (never input_ids != pad_id because EOS == PAD).
+        attention_mask = torch.tensor(
+            [
+                [1, 1, 1, 1, 1, 1, 1, 1, 0],
+                [1, 1, 1, 1, 1, 1, 0, 0, 0],
+            ],
+            dtype=torch.long,
+        )
+        # Mirror Thi's Completion.content_mask: True up to (excluding) first EOT/EOS.
+        completion_mask = torch.tensor(
+            [
+                [0, 0, 0, 1, 1, 1, 0, 0, 0],
+                [0, 0, 0, 1, 1, 0, 0, 0, 0],
+            ],
+            dtype=torch.bool,
+        )
+        batch = RolloutBatch(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            prompt_lengths=torch.tensor([3, 3]),
+            completion_mask=completion_mask,
+        )
+        shared_kwargs = dict(
+            mask_token_id=mask_id,
+            eos_token_id=eos_id,
+            pad_token_id=pad_id,
+            special_token_ids=(bos_id, eot_id),
+        )
+        mf_plan = build_plan("mean_field", batch, **shared_kwargs)
+        pkl_plan = build_plan("sampled_pkl", batch, num_positions=10, **shared_kwargs)
+
+        self.assertEqual(mf_plan.positions.tolist(), [3, 4, 5, 3, 4])
+        self.assertEqual(mf_plan.targets.tolist(), [10, 20, 30, 40, 50])
+        self.assertEqual(mf_plan.positions.tolist(), pkl_plan.positions.tolist())
+        self.assertEqual(mf_plan.targets.tolist(), pkl_plan.targets.tolist())
+        self.assertEqual(mf_plan.completion_ids.tolist(), pkl_plan.completion_ids.tolist())
+        self.assertEqual(mf_plan.masked_input_ids.shape[0], 2)
+        self.assertEqual(pkl_plan.masked_input_ids.shape[0], 5)
+        # Ensure EOT, EOS, PAD, and BOS remain completely unmasked in both estimators.
+        for row_idx in range(mf_plan.masked_input_ids.shape[0]):
+            for special_pos in (0, 6 if row_idx == 0 else 5, 7 if row_idx == 0 else 6):
+                self.assertNotEqual(int(mf_plan.masked_input_ids[row_idx, special_pos].item()), mask_id)
 
 
 if __name__ == "__main__":

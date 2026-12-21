@@ -21,9 +21,11 @@ from lm49.methods.policy_loss import (
 from lm49.methods.sampled_pkl import SampledPKLEstimator
 from lm49.methods.scoring import (
     MicrobatchProfile,
+    accumulate_policy_loss_microbatched,
     build_plan,
     measure_microbatch_profile,
     score_plan,
+    summarize_token_scores,
 )
 
 # Alias matching docs/phase_2/07_IMPLEMENTATION_SPEC.md integration contract.
@@ -52,6 +54,7 @@ __all__ = [
     "SampledPKLEstimator",
     "TokenLogProbEstimator",
     "TokenScoreResult",
+    "accumulate_policy_loss_microbatched",
     "build_estimator",
     "build_plan",
     "compute_clipped_policy_loss",
@@ -61,4 +64,5 @@ __all__ = [
     "extract_logits",
     "measure_microbatch_profile",
     "score_plan",
+    "summarize_token_scores",
 ]
