@@ -1,0 +1,139 @@
+# Shared Sampled PKL configuration (Parts A, B & C)
+# Aligned with origin/thi/feature/llada-runtime (configs/model.yaml) and
+# Kaggle 2x T4 E5 run 20261220T112248Z (configs/e5.yaml & configs/train.yaml @ b503913).
+
+llada_t4:
+  model_name: GSAI-ML/LLaDA-8B-Instruct
+  model_revision: 08b83a6feb34df1a6011b80c3c00c7563e963b07
+  quantization: nf4_4bit
+  compute_dtype: float16
+  tokens:
+    bos_token: "<|startoftext|>"
+    bos_id: 126080
+    eos_token: "<|endoftext|>"   # shared with pad_id
+    eos_id: 126081
+    pad_id: 126081
+    eot_token: "<|eot_id|>"
+    eot_id: 126348
+    mask_token: "<|mdm_mask|>"
+    mask_id: 126336
+  lora:
+    r: 32
+    alpha: 64
+    dropout: 0.05
+    lora_dropout_override: 0.0   # ensures mu=0 ratio == 1.0 cleanly
+    expected_trainable_params: 41943040
+    target_modules:
+      - q_proj
+      - k_proj
+      - v_proj
+      - up_proj
+  estimator: sampled_pkl
+  group_size: 2
+  generation_batch_size: 1
+  num_positions: 1
+  microbatch_size: null
+  p_mask_prompt: 0.0
+  mu: 2
+  clip_eps: 0.2
+  max_log_ratio: 20.0
+  lr: 3.0e-6
+  warmup_steps: 0
+  kl_coef: 0.0
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  advantage_ddof: 0
+  advantage_eps: 1.0e-4
+  skip_uniform_reward: true
+  use_amp_fp16: true
+  max_new_tokens: 128
+  denoise_steps: 64
+  block_size: 32
+  temperature: 0.9
+  remasking: low_confidence
+  eval_generation:
+    gen_length: 256
+    steps: 128
+    block_length: 32
+    temperature: 0.0
+    remasking: low_confidence
+
+# Recommended preset addressing E5 findings (E5_AND_RUNTIME.md §4.4, §6.4 & §7):
+# - Raise K from 1 to 4 with microbatch_size=2 + microbatched backward accumulation
+#   to keep peak VRAM near ~9.64 GiB while reducing gradient variance / near-certainty dilution.
+# - Disable both consecutive-skip early stops (10 consecutive skips has 68-97% false-stop risk
+#   at the 20-30% signal rate observed on E5).
+llada_t4_k4:
+  model_name: GSAI-ML/LLaDA-8B-Instruct
+  model_revision: 08b83a6feb34df1a6011b80c3c00c7563e963b07
+  quantization: nf4_4bit
+  compute_dtype: float16
+  tokens:
+    bos_token: "<|startoftext|>"
+    bos_id: 126080
+    eos_token: "<|endoftext|>"
+    eos_id: 126081
+    pad_id: 126081
+    eot_token: "<|eot_id|>"
+    eot_id: 126348
+    mask_token: "<|mdm_mask|>"
+    mask_id: 126336
+  lora:
+    r: 32
+    alpha: 64
+    dropout: 0.05
+    lora_dropout_override: 0.0
+    expected_trainable_params: 41943040
+    target_modules:
+      - q_proj
+      - k_proj
+      - v_proj
+      - up_proj
+  estimator: sampled_pkl
+  group_size: 2
+  generation_batch_size: 1
+  num_positions: 4
+  microbatch_size: 2
+  gradient_accumulation_microbatch: true
+  p_mask_prompt: 0.0
+  mu: 2
+  clip_eps: 0.2
+  max_log_ratio: 20.0
+  lr: 3.0e-6
+  warmup_steps: 2
+  kl_coef: 0.0
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  advantage_ddof: 0
+  advantage_eps: 1.0e-4
+  skip_uniform_reward: true
+  use_amp_fp16: true
+  max_new_tokens: 128
+  denoise_steps: 64
+  block_size: 32
+  temperature: 0.9
+  remasking: low_confidence
+  stop_after_consecutive_no_signal: null
+  stop_after_consecutive_no_real_update: null
+
+tiny_lora_cpu:
+  run_id: pkl_cpu_pilot_20261220
+  seed: 42
+  num_prompts: 8
+  group_size: 2
+  num_positions: 1
+  mu: 2
+  clip_eps: 0.2
+  kl_coef: 0.0
+  weight_decay: 0.0
+  learning_rate: 0.001
+  microbatch_size: 2
+  max_prompt_len: 192
+  gen_len: 24
+  denoise_steps: 4
+  d_model: 64
+  n_heads: 4
+  n_layers: 2
+  lora_rank: 8
+  lora_alpha: 16.0
+  verify_reload: true

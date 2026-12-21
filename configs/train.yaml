@@ -1,0 +1,67 @@
+# LM49 Phase 2 — Shared controlled RL training config (owner: Phuoc)
+# Updated after Thi's E5 & resume report (docs/phase_2/E5_AND_RUNTIME.md):
+# - Disable consecutive no-signal / no-real-update early stops (20-30% signal rate at G=2).
+# - Use K=8 with microbatch_size=2 (chunked gradient accumulation keeps VRAM ~9.6 GiB).
+# - Scale to N=480 prompts (~10-11h on 2x T4 in parallel) and grad_scaler_init_scale=32768.
+# Switch between branches via `--estimator sampled_pkl` or `--estimator mean_field`.
+
+run:
+  run_id: null
+  seed: 42
+  output_dir: outputs/train
+  resume_from: null
+  log_rollouts: true
+
+data:
+  train_jsonl: data/processed/gsm8k/train.jsonl
+  shuffle_seed: 42
+  max_prompts: 480
+  max_prompt_length: 200
+  overlong_policy: warn
+
+model:
+  model_config_path: configs/model.yaml
+  generation_preset: train
+  adapter_dir: null
+  device: 0
+  cache_dir: null
+  # Disable LoRA dropout in both branches so mu=0 ratio matches 1.0 without dropout noise.
+  lora_dropout_override: 0.0
+
+generation:
+  group_size: 2
+  generation_batch_size: 1
+  gen_length: 128
+  steps: 64
+  block_length: 32
+  temperature: 0.9
+  remasking: low_confidence
+
+estimator:
+  name: sampled_pkl
+  num_positions: 8
+  microbatch_size: 2
+  p_mask_prompt: 0.0
+
+optimization:
+  mu_iterations: 2
+  clip_eps: 0.2
+  max_log_ratio: 20.0
+  lr: 3.0e-6
+  warmup_steps: 2
+  total_update_steps: null
+  lr_schedule: constant_with_warmup
+  weight_decay: 0.0
+  kl_coef: 0.0
+  max_grad_norm: 1.0
+  advantage_ddof: 0
+  advantage_eps: 1.0e-4
+  skip_uniform_reward: true
+  use_amp_fp16: true
+  grad_scaler_init_scale: 32768.0
+
+checkpoint:
+  save_every_prompts: 20
+  save_every_minutes: 30.0
+  stop_after_consecutive_no_signal: null
+  stop_after_consecutive_no_real_update: null
