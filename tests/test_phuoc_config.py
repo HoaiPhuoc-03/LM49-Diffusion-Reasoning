@@ -35,9 +35,14 @@ class ConfigTests(unittest.TestCase):
 
         train = load_train_config(REPO_ROOT / "configs" / "train.yaml")
         self.assertEqual(train.data.shuffle_seed, 42)
-        self.assertEqual(train.data.max_prompts, 128)
+        self.assertEqual(train.data.max_prompts, 480)
+        self.assertEqual(train.estimator.num_positions, 8)
+        self.assertEqual(train.estimator.microbatch_size, 2)
         self.assertEqual(train.estimator.p_mask_prompt, 0.0)
         self.assertEqual(train.model.lora_dropout_override, 0.0)
+        self.assertEqual(train.optimization.grad_scaler_init_scale, 32768.0)
+        self.assertIsNone(train.checkpoint.stop_after_consecutive_no_signal)
+        self.assertIsNone(train.checkpoint.stop_after_consecutive_no_real_update)
 
     def test_cli_overrides_switch_estimator_and_budget(self) -> None:
         cfg = load_train_config(
@@ -69,6 +74,11 @@ class ConfigTests(unittest.TestCase):
             load_train_config(
                 REPO_ROOT / "configs" / "e5.yaml",
                 overrides={"generation.group_size": 1},
+            )
+        with self.assertRaises(ValueError):
+            load_train_config(
+                REPO_ROOT / "configs" / "train.yaml",
+                overrides={"optimization.grad_scaler_init_scale": 0.0},
             )
 
     def test_syncs_tokens_from_model_yaml_when_present(self) -> None:

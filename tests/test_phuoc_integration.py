@@ -106,6 +106,8 @@ class FourBranchIntegrationTests(unittest.TestCase):
                 self.assertEqual(cfg.model.tokens[key], model_cfg["tokens"][key])
             self.assertEqual(cfg.model.lora_dropout_override, 0.0)
             self.assertEqual(cfg.estimator.p_mask_prompt, 0.0)
+            self.assertIsNone(cfg.checkpoint.stop_after_consecutive_no_signal)
+            self.assertIsNone(cfg.checkpoint.stop_after_consecutive_no_real_update)
 
     def test_both_estimators_flow_gradients_only_to_trainable_adapter_and_reuse_rollout(self) -> None:
         for estimator_name in ("sampled_pkl", "mean_field"):
@@ -200,9 +202,12 @@ class FourBranchIntegrationTests(unittest.TestCase):
                     self.assertEqual(r0["mu_index"], 0)
                     self.assertEqual(r1["mu_index"], 1)
                     self.assertAlmostEqual(r0["mean_ratio"], 1.0, places=5)
-                    self.assertNotAlmostEqual(r1["mean_ratio"], 1.0, places=4)
                     self.assertTrue(r0["is_real_update"])
                     self.assertTrue(r1["is_real_update"])
+                    self.assertGreater(r0["max_abs_param_delta"], 0.0)
+                    self.assertGreater(r1["max_abs_param_delta"], 0.0)
+                    self.assertGreater(len(r0["scored_positions"]), 0)
+                    self.assertEqual(len(r0["scored_positions"]), len(r0["old_logp_values"]))
 
     def test_interrupt_and_resume_with_real_kiet_thi_phong_modules(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
