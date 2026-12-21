@@ -116,15 +116,17 @@ Mọi cấu hình dưới đây đã được chốt nguyên bản trong [`confi
 
 ### 3.2. Ba mô hình đánh giá & chỉ số bắt buộc
 
-Đánh giá đúng 3 cấu hình trên cùng 200 câu test, cùng thiết lập sinh E3 (`gen_length = 256`, `steps = 128`, `block_length = 32`, `temperature = 0.0`, `remasking = low_confidence`) và cùng bộ chấm [`scripts/evaluate.py`](../../scripts/evaluate.py):
+Đánh giá đúng 3 cấu hình trên cùng 200 câu test, cùng thiết lập sinh E3 (`gen_length = 256`, `steps = 128`, `block_length = 32`, `temperature = 0.0`, `remasking = low_confidence`) bằng [`scripts/generate_evaluation.py`](../../scripts/generate_evaluation.py) và [`scripts/compare_runs.py`](../../scripts/compare_runs.py):
 
 1. **`Base`**: `GSAI-ML/LLaDA-8B-Instruct` nguyên bản (không gắn LoRA).
 2. **`Sampled PKL`**: Checkpoint cuối (sau 480 prompt) của nhánh `--estimator sampled_pkl` (`K = 8`).
 3. **`Adapted Diffu-GRPO`**: Checkpoint cuối (sau 480 prompt) của nhánh `--estimator mean_field`.
 
+> **Lưu ý provenance khi chạy song song trên Kaggle T4 × 2**: `scripts/generate_evaluation.py` ghi `"device": args.device` vào metadata và `compare_runs.py` kiểm tra đồng nhất metadata này giữa các mô hình. Khi chạy song song 2 GPU, luôn truyền **`--device 0`** cho mọi tiến trình và tách GPU bằng biến môi trường `CUDA_VISIBLE_DEVICES=0` / `CUDA_VISIBLE_DEVICES=1`.
+
 Các chỉ số bắt buộc trong báo cáo (`RESULTS_AND_ANALYSIS.md`):
 - Accuracy (`exact_match`), Wilson 95% CI, Parse rate (`ok / 200`) và phân rã trạng thái (`ok`, `parse_error`, `invalid`, `conflict`).
-- So sánh ghép cặp (`scripts/evaluate.py --compare`): bảng chéo 2×2 (`both_correct`, `only_a`, `only_b`, `both_wrong`) và giá trị $p$ của **McNemar exact test** cho cả 3 cặp (`Sampled PKL` vs `Base`, `Adapted Diffu-GRPO` vs `Base`, `Sampled PKL` vs `Adapted Diffu-GRPO`).
+- So sánh ghép cặp (`scripts/compare_runs.py --baseline Base --expected-ids ...`): bảng chéo 2×2 (`both_correct`, `both_incorrect`, `corrected`, `regressed`), `delta_percentage_points` và giá trị $p$ của **McNemar exact test** cho cả 3 cặp (`Sampled PKL` vs `Base`, `Adapted Diffu-GRPO` vs `Base`, `Sampled PKL` vs `Adapted Diffu-GRPO`).
 - Phân tích định tính ít nhất 3–5 ví dụ đổi từ sai → đúng và đúng → sai.
 - **Phạm vi tiếng Việt**: Không dùng dữ liệu `CV11` từ bài giữa kỳ (khác bài toán và phân phối). Thí nghiệm chính giữ nguyên GSM8K tiếng Anh chuẩn PADRE; chỉ cân nhắc bổ sung bảng phụ zero-shot tiếng Việt (20–30 câu toán sạch) nếu còn dư quota GPU và thời gian sau khi hoàn tất 100% đánh giá chính.
 
@@ -198,7 +200,7 @@ Phước, Phong và Thi cùng rà `metrics.jsonl` và `rollouts.jsonl` của 5�
 
 | Thành viên | Hạng mục xác nhận | Trạng thái | Ghi chú / Mã kiểm chứng |
 |---|---|---|---|
-| **Phước** | Code tích hợp, microbatch backward `K = 8`, test CPU 74/74, smoke Kaggle `K = 8` PASS, chốt tài liệu giao thức | **Đã hoàn tất** | Nhánh `phuoc/feature/main-tmp` (`427df58`), [Kaggle v1](https://www.kaggle.com/code/hoaiphuoc03/lm49-phase2-k8-smoke) |
+| **Phước** | Code tích hợp, microbatch backward `K = 8`, test CPU 82/82 sau merge đủ 4 nhánh, smoke Kaggle `K = 8` PASS, chốt giao thức | **Đã hoàn tất** | Nhánh `phuoc/feature/main-tmp`, [Kaggle v1](https://www.kaggle.com/code/hoaiphuoc03/lm49-phase2-k8-smoke) |
 | **Thi** | Runtime check 5/5, E5 `K = 1` & Resume trên T4, đo chi phí thực tế | **Đã hoàn tất** | Nhánh `thi/feature/llada-runtime` (`5734cdc`), [`E5_AND_RUNTIME.md`](./E5_AND_RUNTIME.md) |
-| **Phong** | Xác nhận nhanh log `scored_positions`, `old_logp`, `grad_norm`, microbatch trên kết quả smoke `K = 8` | **Chờ duyệt nhanh** | [Drive `phase2_k8_smoke_phuoc`](https://drive.google.com/drive/folders/1jTPcYfMFJnFMNTB0oYN3p7pXnnF4nmb1) |
-| **Kiệt** | (1) Đọc thủ công 1–2 nhóm thưởng hỗn hợp từ `rollouts.jsonl`; (2) Chốt danh sách & SHA-256 tập `200` câu test cố định (`seed = 42`) | **Chờ chốt** | `test_200_seed42.jsonl` SHA-256: *(điền ngay khi Kiệt gửi)* |
+| **Phong** | Kiểm chứng công thức, phân tích E5 `K = 1`, bổ sung `summarize_token_scores` & `accumulate_policy_loss_microbatched`, Method Notes ACL | **Đã hoàn tất Task B** *(đã merge)* | Nhánh `phong/feature/token-estimators` (`55a164e`), [`METHOD_CHECKS.md`](./METHOD_CHECKS.md) *(lưu ý Task C chạy `K = 8` theo `configs/train.yaml`)* |
+| **Kiệt** | Đọc thủ công 40/40 lời giải E5 (0 lệch), CLI sinh eval có resume (`generate_evaluation.py`) & `compare_runs.py --baseline` | **Đã hoàn tất Task B** *(đã merge)* | Nhánh `kiet/feature/evaluation-integration` (`f05170e`), [`KIET_E5_REVIEW.md`](./KIET_E5_REVIEW.md) · Chờ up `test_200_seed42.jsonl` SHA-256 trước khi eval |
