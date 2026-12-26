@@ -1,9 +1,11 @@
 # METHOD_CHECKS — Method Implementation & Sampled PKL (Parts A, B & C)
 
+**Status:** Part A, Part B, and Part C **480-prompt Kaggle T4 production training + adapter handoff COMPLETE** (`origin/main` @ `a02d0d774453095bb6d3fff26e21554bd5ea5ec5`, 2026-12-21 to 2026-12-22 UTC). Pending only held-out `test_200_seed42.jsonl` evaluation (Kiệt) and final paired test error cross-reading (Phong + Kiệt).  
 **Owner:** Phong (`phong/feature/token-estimators`)  
 **Dataset:** `openai/gsm8k` (`main`, GitHub `openai/grade-school-math` @ `3101c7d5072418e28b9008a6636bde82a006892c`; prepared SHA-256: train `8c14a7ca…4384496`, dev `8d5c4a45…0f70`, test `2f49381f…2c2a`; Drive manifest commit field `e53f048856ff4f594e959d75785d2c2d37b678ee`)  
-**Model (E5 / Production):** `GSAI-ML/LLaDA-8B-Instruct` @ `08b83a6feb34df1a6011b80c3c00c7563e963b07` (NF4 4-bit, compute FP16, LoRA `r=32`, `alpha=64`, targets `q_proj`, `k_proj`, `v_proj`, `up_proj`, **41,943,040** trainable fp32 parameters)  
-**Cross-Branch Sources Referenced:** `origin/thi/feature/llada-runtime` (`configs/model.yaml`, `src/lm49/models/{llada,generation}.py`, `docs/phase_2/E5_AND_RUNTIME.md`), `origin/phuoc/feature/e5-integration` (`configs/{e5,train}.yaml`, `src/lm49/training/trainer.py`), and Kaggle output bundle `outputs/phase2_e5_runtime_thi-20261220T181306Z-1-001/`  
+**Model (E5 & Production):** `GSAI-ML/LLaDA-8B-Instruct` @ `08b83a6feb34df1a6011b80c3c00c7563e963b07` (NF4 4-bit, compute FP16, LoRA `r=32`, `alpha=64`, `dropout=0.0`, targets `q_proj`, `k_proj`, `v_proj`, `up_proj`, **41,943,040** trainable fp32 parameters)  
+**Production Evidence:** `outputs/logs/` and `outputs/checkpoints/` (`20261221_train_sampled_pkl_k8_n480_s42` & `20261221_train_mean_field_n480_s42`)  
+**Cross-Branch Sources Referenced:** `origin/main` (`a02d0d77`, merged `configs/train.yaml`, `scripts/train.py`, `src/lm49/training/trainer.py`), `origin/thi/feature/llada-runtime` (`configs/model.yaml`, `src/lm49/models/{llada,generation}.py`, `docs/phase_2/E5_AND_RUNTIME.md`), and Kaggle E5 bundle `outputs/phase2_e5_runtime_thi-20261220T181306Z-1-001/`  
 **Reference PoC Preserved:** `poc/scripts/padre_poc.py` (unmodified)
 
 > **Branch note:** This document and Phong's method code live on `phong/feature/token-estimators` (and are integrated into `phuoc/feature/e5-integration`). `origin/thi/feature/llada-runtime` holds only Thi's runtime/model files and does not contain `src/lm49/methods/` or `docs/phase_2/METHOD_CHECKS.md`.
@@ -122,28 +124,110 @@ Because prompt 8's gradient is `~270×` smaller than prompt 6's, the step magnit
 
 ---
 
-## 3. Diagnosis of E5 Findings & Method Action Items (`E5_AND_RUNTIME.md` §7)
+## 3. Full 480-Prompt Kaggle T4 Production Training Results (Part C)
 
-### 3.1 Small Sampled PKL ($K=1$) Gradients & Recommended Mitigation
-- **Root cause:** For a softmax conditional $p_\theta(y_i \mid x, y_{-i})$, the gradient norm with respect to the logit vector $z$ obeys:
-  $$\left\|\nabla_z \log p_\theta(y_i \mid x, y_{-i})\right\|_2 = \sqrt{\left(1 - p_{y_i}\right)^2 + \sum_{v \neq y_i} p_v^2} \;\le\; \sqrt{2}\left(1 - p_{y_i}\right).$$
-  With $K=1$ and 126 content tokens (many deterministic Markdown/LaTeX/template tokens), a single uniformly drawn position often lands on a near-certain token ($p_{y_i} \approx 1$), driving $\|\nabla \ell_{\theta, i}\| \to 0$. In E5 prompt `8`, this dropped the gradient norm to `1.67e-5` (about `270×` below prompt `6`), so AdamW's adaptive update was carried by momentum from prompt `6` (`max_abs_param_delta = 2.93e-6 ≈ lr`) while leaving `mean_ratio = 1.0`.
-- **Direct tooling added (this update):**
-  1. `summarize_token_scores(scores, near_certain_threshold=0.99)` in `src/lm49/methods/scoring.py` records per-position `positions`, `targets`, `log_probs`, `probs`, and `near_certain_fraction` to test the near-certainty hypothesis directly on the next GPU run.
-  2. `accumulate_policy_loss_microbatched(..., microbatch_size=2, scaler=scaler)` computes the exact same two-level clipped policy loss while freeing activations after each microbatch backward pass (verified to `atol=1e-5` gradient parity on CPU).
-- **Recommended config for full training (`configs/sampled_pkl.yaml` → `llada_t4_k4`):** Raise **$K = 1 \to 4$** with **`microbatch_size=2`** and microbatched gradient accumulation. Since E5 already ran 2 rows (`1` per completion × `G=2`) in `9.641 GiB` and `~1.7 s` (`current_logp + backward`) per `μ`, raising to $K=4$ keeps peak VRAM near **`~9.64 GiB`** while adding only `~3×` scoring/backward time (`~13.6 s` per signal prompt, `< 4%` of total wall time given `~70 s` generation) and slashing near-certainty sampling variance.
+All numbers below are computed directly from the completed production logs and adapter manifests in `outputs/logs/` and `outputs/checkpoints/`. Both branches trained from clean Base (`GSAI-ML/LLaDA-8B-Instruct` @ `08b83a6feb34df1a6011b80c3c00c7563e963b07`) at `origin/main` @ `a02d0d774453095bb6d3fff26e21554bd5ea5ec5` using identical `configs/train.yaml` (`G=2`, `gen_length=128`, `steps=64`, `block_length=32`, `temperature=0.9`, `mu=2`, `clip_eps=0.2`, `lr=3e-6`, `warmup_steps=2`, `weight_decay=0.0`, `kl_coef=0.0`, `max_grad_norm=1.0`, `lora_dropout_override=0.0`, `grad_scaler_init_scale=32768.0`, `seed=42`, `max_prompts=480`, `shuffle_seed=42`), differing **only** in `--estimator` (`sampled_pkl` with `K=8, microbatch_size=2` vs `mean_field`).
 
-### 3.2 End-Token (`<|eot_id|>` / `<|endoftext|>`) Exclusion Decision
-Both `SampledPKLEstimator` and `MeanFieldEstimator` **exclude** prompt, padding, `<|eot_id|>` (`126348`), `<|endoftext|>` (`126081`), `<|mdm_mask|>` (`126336`), and `<|startoftext|>` (`126080`) from $\mathcal{V}(y)$. Keeping both estimators on identical `Completion.content_mask` token sets isolates the estimator difference (RQ2) without letting the 2–42 EOS filler tokens dilute per-completion mean loss. This intentionally differs from `d1`, which masks all padded completion tokens including trailing EOS.
+### 3.1 Execution Provenance & Resume Trace
 
-### 3.3 Integration & Early-Stopping Notes
-- **Unit-test assertion for Phước:** On GPU, Sampled PKL `μ1` moved `mean_ratio` by `7e-6` (prompt `6`) and `0.0` (prompt `8`). Integration tests checking "real update" should assert `l2_param_delta > 0` / `num_changed_tensors > 0` rather than `abs(mean_ratio - 1.0) > 1e-4`.
-- **AMP stability:** Sampled PKL experienced **0/4** `GradScaler` skips vs **1/6** in Mean-Field (prompt `8, μ0`). Always log `optimizer_skipped_by_scaler` and consider a lower `init_scale` if mean-field skips recur.
-- **Early stopping:** Concur with Thi (`E5_AND_RUNTIME.md` §6.4): disable or raise **both** `stop_after_consecutive_no_signal` and `stop_after_consecutive_no_real_update` (set to `null` in `llada_t4_k4`) because at a 20–30% signal rate, a 10-skip streak triggers prematurely with 68–97% probability within 128 prompts.
+- **Identical prompt order across both branches:** `prompt_order_sha256 = b18bf270c89ac584621afcd73b27bb3b7ca276999a56a64dd11d9e7e277a90b6` (`Match = True`).
+- **Session 1 (`2026-12-21T14:14:55Z` → `2026-12-22T01:17:38Z`, Kaggle 2× Tesla T4):**
+  - `mean_field` (`20261221_train_mean_field_n480_s42`, GPU 1): **completed all 480 prompts** in one session (`returncode=0`, `stopped_early_reason=null`).
+  - `sampled_pkl` (`20261221_train_sampled_pkl_k8_n480_s42`, GPU 0): completed prompts `0..466`, wrote `step_0460`, received graceful `SIGTERM` at `max_session_hours=11.0 h` (`resume_ckpt_20261221_train_sampled_pkl_k8_n480_s42_step0460.zip`, `481.72 MiB`).
+- **Session 2 (`2026-12-22T08:45:23Z` → `2026-12-22T09:18:28Z`, ~33 min):**
+  - `sampled_pkl` resumed cleanly from `step_0460` and completed all `480` prompts (`returncode=0`, `stopped_early_reason=null`). Its combined `metrics.jsonl` contains `622` raw rows (`613` deduplicated `(prompt_index, mu_index)` rows covering every prompt `0..479`, exactly matching `summary.json`: `signal_groups=133`, `real_update_steps=266`).
+- **First-10-prompt audits passed on both branches:**
+  - `mean_field`: `signal_steps=6`, `mu0_ratio_ok=true`, `scored_positions_match_across_mu=true`, `peak_vram_gib=9.813`, `mean_gen_seconds=68.3`.
+  - `sampled_pkl`: `signal_steps=6`, `mu0_ratio_ok=true`, `scored_positions_match_across_mu=true`, `peak_vram_gib=9.584`, `mean_gen_seconds=72.6`.
+
+### 3.2 Side-by-Side 480-Prompt Training Metrics
+
+| Metric | Sampled PKL (`K=8, mb=2`) | Adapted Diffu-GRPO (`mean_field`) |
+| --- | ---: | ---: |
+| Prompts completed | `480 / 480` | `480 / 480` |
+| Signal groups (`rewards` `[0,1]` or `[1,0]`) | **`133 / 480` (`27.71%`)** | **`124 / 480` (`25.83%`)** |
+| Uniform groups (`[1,1]` / `[0,0]`) | `238` / `109` | `247` / `109` |
+| Online rollout correctness (`temp=0.9`, 128 tok)* | `609 / 960` (`63.44%`) | `618 / 960` (`64.38%`) |
+| Online parse status (`ok` / `invalid` / `missing`) | `874` / `74` / `12` (`91.04%` ok) | `875` / `69` / `16` (`91.15%` ok) |
+| Update attempts / Real updates (`is_real_update=true`) | **`266 / 266` (`100.0%`)** | **`248 / 245` (`98.8%`)** |
+| `GradScaler` overflow skips (NaN grad) | **`0`** (`scale` stayed `32768.0`) | **`3`** (p6 `μ0`: `32768→16384`; p191 `μ0,μ1`: `16384→8192→4096`) |
+| Non-finite loss / empty batch skips | `0` / `0` | `0` / `0` |
+| `μ=0` max `|mean_ratio - 1.0|` | **`0.000e+00`** | **`5.960e-08`** |
+| `scored_positions` exact parity across `μ=0,1` | **`133 / 133`** | **`124 / 124`** |
+| `μ=1` token ratio range `[min, max]` | `[0.9383, 1.0612]` | `[0.6589, 1.7732]` |
+| `μ=1` `mean_ratio` range | `[0.9955, 1.0038]` | `[0.9961, 1.0116]` |
+| PPO-clipped steps (`clip_fraction > 0`) | `0 / 266` (`max = 0.0`) | `7 / 248` (`max = 0.00823`)** |
+| `μ=1` loss (min / mean / max) | `-0.00446` / `-0.00073` / `+0.00013` | `-0.00894` / `-0.00237` / `+0.00296` |
+| `grad_norm_before_clip` (min / median / mean / max) | `3.94e-5` / **`0.218`** / `0.473` / `2.569` | `0.568` / **`2.738`** / `3.261` / `43.225` |
+| Grad-clipped updates (`grad_norm > 1.0`) | `46 / 266` (`17.3%`) | `240 / 245` (`98.0%`) |
+| `l2_param_delta` (min / mean / max) | `0.00262` / `0.00693` / `0.01517` | `0.00592` / `0.00742` / `0.01605` |
+| `old_logp_mean` (min / mean / max) | `-1.0750` / **`-0.1351`** / `-0.0000` | `-4.3825` / **`-3.2660`** / `-2.3515` |
+| Overall min `old_logp` | `-16.2738` | `-19.7492` |
+| Near-certain scored tokens ($p \ge 0.99$, `logp ≥ -0.01005`) | **`1,904 / 2,128` (`89.47%`)** | **`126 / 3,968` (`3.18%`)** |
+| Quartile rollout acc (`0-119` / `120-239` / `240-359` / `360-479`) | `64.17%` / `66.25%` / `62.92%` / `60.42%` | `66.25%` / `62.50%` / `65.83%` / `62.92%` |
+
+*\*Online rollout accuracy uses stochastic `temperature=0.9` at 128 tokens across shifting training prompts — it is **not** a held-out evaluation score. Held-out accuracy on locked `test_200_seed42.jsonl` (`temperature=0.0`, 256 tokens) is evaluated separately by Kiệt.*  
+*\*\*Mean-Field PPO-clipped steps (all `μ=1`): prompt `2` (`main/train/7001`, `[0.6709, 1.3141]`), `194` (`5288`), `260` (`5075`), `281` (`5085`), `421` (`6104`, `[0.8438, 1.7732]`), `428` (`3982`), and `433` (`107`).*  
+*Rollout divergence:* Branches diverged at prompt `3` (`main/train/5606`); `108/480` prompts produced identical completion text across both branches, and online per-prompt reward sums tied on `370/480` (`pkl > mf` on `50`, `mf > pkl` on `60`).
+
+### 3.3 RQ3 Phase Timing & Peak VRAM (Deduplicated Across All 480 Prompts)
+
+| Phase | Sampled PKL (`K=8, mb=2`) | Mean-Field (`mean_field`) | Peak VRAM (`PKL` / `MF`, GiB) |
+| --- | ---: | ---: | ---: |
+| `generate` (480×) | `36,126.24 s` (`88.79%`) | `34,620.90 s` (`98.49%`) | `6.719` / `6.706` |
+| `reward` (480×) | `0.29 s` (`0.00%`) | `0.28 s` (`0.00%`) | `5.976` / `5.960` |
+| `old_logp` (`133×` / `124×`) | `911.65 s` (`2.24%`) | `100.30 s` (`0.29%`) | `6.375` / `6.360` |
+| `current_logp` (`266×` / `248×`) | `1,808.40 s` (`4.44%`) | `202.47 s` (`0.58%`) | **`10.846`** / **`11.077`** |
+| `backward` (`266×` / `248×`) | `1,833.28 s` (`4.51%`) | `222.47 s` (`0.63%`) | `10.845` / `10.862` |
+| `optimizer` (`266×` / `248×`) | `5.49 s` (`0.01%`) | `5.02 s` (`0.01%`) | `6.293` / `6.290` |
+| **Total compute time** | **`40,685.4 s` (`11.30 h`)** | **`35,151.4 s` (`9.76 h`)** | Peak: **`10.846`** vs **`11.077 GiB`** |
+| **Mean per prompt** | **`84.76 s`** | **`73.23 s`** | Headroom (of `14.56 GiB`): `3.71` / `3.48 GiB` |
+
+*Key RQ3 finding:* Chunked microbatch accumulation (`K=8, microbatch_size=2`) keeps Sampled PKL peak VRAM **`0.231 GiB` lower** than Mean-Field (`10.846` vs `11.077 GiB`), while adding **`+1.54 h` (`+15.8%`)** total wall time because leave-one-out scoring + backward totals `4,553 s` vs `525 s` (`~8.7×` higher on signal prompts, though generation still dominates `88.8%` vs `98.5%`).
+
+### 3.4 Adapter Handoff & Fresh-Subprocess Reload Verification (For Kiệt)
+
+| Branch | `run_id` | Local Artifact | `adapter_model.safetensors` Bytes / SHA-256 | Reload Check (`load_llada`, `trainable=False`, GPU 0) |
+| --- | --- | --- | --- | --- |
+| **Sampled PKL** | `20261221_train_sampled_pkl_k8_n480_s42` | `outputs/checkpoints/final_adapter_20261221_train_sampled_pkl_k8_n480_s42/` (and `.zip`) | `167,807,456` / `ee2c2585ed8a1a050367d27dfef32f30b4916cfe0c1bd426653afb22a08bae93` | **`passed=true`**, `meta_run_id` matches, `logits_finite=true`, shape `[1, 4, 126464]` |
+| **Adapted Diffu-GRPO** | `20261221_train_mean_field_n480_s42` | `outputs/checkpoints/final_adapter_20261221_train_mean_field_n480_s42.zip` | `167,807,456` / `76c5878cc5aea9ae2772d0bfcd3e396d175512f33555cd8135b6619914e52c39` | **`passed=true`**, `meta_run_id` matches, `logits_finite=true`, shape `[1, 4, 126464]` |
+
+- Additional Sampled PKL adapter metadata (`meta.json`): `saved_at_utc = 2026-12-22T09:17:17.577916+00:00`, `next_prompt_index = 480`, `global_step = 266`, `real_update_steps = 266`, `signal_groups = 133`, `seed = 42`, `adapter_config.json` SHA-256 prefix `c3577d20e81809ed`, `meta.json` prefix `b0dbfab744c589c7`.
+- **Log archives (`outputs/logs/`):** `logs_20261221_train_sampled_pkl_k8_n480_s42.zip` (Session 2 combined `metrics.jsonl` + `rollouts.jsonl` + `summary.json` + `reload_verification`), `logs_20261221_train_sampled_pkl_k8_n480_s42_1.zip` (Session 1 monitor log covering `0..466`), and `logs_20261221_train_mean_field_n480_s42.zip`.
+- **Kiệt evaluation command (`test_200_seed42.jsonl`, SHA-256 `0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff`):**
+  ```bash
+  CUDA_VISIBLE_DEVICES=0 PYTHONPATH=src python3 scripts/generate_evaluation.py \
+    --data <PATH_TO_PREPARED>/test_200_seed42.jsonl \
+    --output <EVAL_OUT>/sampled_pkl_test200.jsonl \
+    --adapter <DRIVE_OR_INPUT>/checkpoints/20261221_train_sampled_pkl_k8_n480_s42/adapter \
+    --seed 42 \
+    --device 0
+  ```
 
 ---
 
-## 4. Equations Actually Implemented & Architecture Diagram
+## 4. Diagnosis of E5 Findings & Confirmation at 480-Prompt Scale
+
+### 4.1 Small Sampled PKL Gradients — Hypothesis Confirmed at Scale
+- **Root cause:** For a softmax conditional $p_\theta(y_i \mid x, y_{-i})$, the gradient norm with respect to the logit vector $z$ obeys:
+  $$\left\|\nabla_z \log p_\theta(y_i \mid x, y_{-i})\right\|_2 = \sqrt{\left(1 - p_{y_i}\right)^2 + \sum_{v \neq y_i} p_v^2} \;\le\; \sqrt{2}\left(1 - p_{y_i}\right).$$
+  With single-token masking, the surrounding unmasked completion gives strong bidirectional context, so most tokens are predicted with high confidence. **Across all 480 production prompts (`2,128` logged `old_logp_values`), `89.47%` (`1,904/2,128`) of Sampled PKL tokens had $p \ge 0.99$** (mean `old_logp = -0.1351`), compared to only **`3.18%` (`126/3,968`)** for Mean-Field (mean `old_logp = -3.2660`).
+- **Impact of scaling $K = 1 \to 8$ with chunked microbatch backward (`microbatch_size=2`):**
+  - Raising $K$ from `1` (E5 `grad_norm`: `1.67e-5 – 4.76e-3`) to `8` (production median **`0.218`**, mean **`0.473`**, max **`2.569`**) increased gradient signal by **~2–4 orders of magnitude** while keeping peak VRAM at **`10.846 GiB`** (lower than Mean-Field's `11.077 GiB`).
+  - `summarize_token_scores(scores, near_certain_threshold=0.99)` and `accumulate_policy_loss_microbatched(..., microbatch_size=2, scaler=scaler)` remain available in `src/lm49/methods/scoring.py` and match the trainer's chunked backward logic (`atol=1e-5` on CPU tests).
+
+### 4.2 End-Token (`<|eot_id|>` / `<|endoftext|>`) Exclusion Decision
+Both `SampledPKLEstimator` and `MeanFieldEstimator` **exclude** prompt, padding, `<|eot_id|>` (`126348`), `<|endoftext|>` (`126081`), `<|mdm_mask|>` (`126336`), and `<|startoftext|>` (`126080`) from $\mathcal{V}(y)$. Keeping both estimators on identical `Completion.content_mask` token sets isolates the estimator difference (RQ2) without letting the 2–42 EOS filler tokens dilute per-completion mean loss. This intentionally differs from `d1`, which masks all padded completion tokens including trailing EOS.
+
+### 4.3 Integration & Numerical Stability Notes (Validated Over 480 Prompts)
+- **AMP stability:** Even after lowering `grad_scaler_init_scale` from `65536.0` → `32768.0`, Sampled PKL had **`0/266` (`0.0%`)** `GradScaler` overflow skips (scale remained `32768.0`), whereas Mean-Field still had **`3/248` (`1.2%`)** overflow skips (dropping scale `32768 → 4096`) and clipped gradients (`>1.0`) on **`98.0%`** (`240/245`) of real updates vs **`17.3%`** (`46/266`) for Sampled PKL.
+- **PPO clipping behavior:** Sampled PKL's smoother single-token conditional updates kept all `μ=1` ratios inside `[0.9383, 1.0612]` (`0/266` clipped steps), while Mean-Field triggered clipping on `7/248` steps (`[0.6589, 1.7732]`).
+- **Early stopping:** Disabling both `stop_after_consecutive_no_signal` and `stop_after_consecutive_no_real_update` in `configs/train.yaml` was essential — both branches ran cleanly through all 480 prompts (`27.71%` and `25.83%` signal rates).
+- **Unit-test assertion note:** On real GPU runs, checking `l2_param_delta > 0` / `num_changed_tensors > 0` is more reliable than `abs(mean_ratio - 1.0) > 1e-4` (especially for small `K`).
+
+---
+
+## 5. Equations Actually Implemented & Architecture Diagram
 
 Let $\mathcal{V}(y) \subseteq \{0, \dots, S-1\}$ be the valid completion content positions (from `Completion.content_mask`, excluding prompt, padding, `<|startoftext|>`, `<|eot_id|>`, `<|endoftext|>`, and `<|mdm_mask|>`), with $L = |\mathcal{V}(y)|$.
 
@@ -184,7 +268,7 @@ flowchart TD
 
 ---
 
-## 5. Differences from PADRE, Adapted Diffu-GRPO vs d1, and Limitations
+## 6. Differences from PADRE, Adapted Diffu-GRPO vs d1, and Limitations
 
 | Dimension | PADRE (Shankar, EACL 2026) | LM49 Sampled PKL | Adapted Diffu-GRPO (`mean_field`) | Original `d1` (GSM8K) |
 | --- | --- | --- | --- | --- |
@@ -193,20 +277,21 @@ flowchart TD
 | Ratio denominator | Frozen $\pi_{\mathrm{ref}}$ (Eq. 14) | Rollout snapshot $\pi_{\mathrm{old}}$ | Rollout snapshot $\pi_{\mathrm{old}}$ | Rollout snapshot $\pi_{\mathrm{old}}$ |
 | Reward / Advantage | Composite / task reward | Binary 0/1 / std-normalized | Binary 0/1 / std-normalized | 5-component (2.0 + format) / mean-centered |
 | Length scaling | Sum over $L$ (or $\times L$ MC) | Two-level mean (no $\times L$) | Two-level mean | Sum / token mean |
-| KL / WD / LoRA rank | $\beta > 0$ / AdamW / — | `0.0` / `0.0` / `r=32` (E5) | `0.0` / `0.0` / `r=32` (E5) | `0.04` / `0.1` / `r=128` |
+| KL / WD / LoRA rank | $\beta > 0$ / AdamW / — | `0.0` / `0.0` / `r=32` | `0.0` / `0.0` / `r=32` | `0.04` / `0.1` / `r=128` |
 | Precision / Hardware | — | FP16 + NF4 on T4 | FP16 + NF4 on T4 | BF16 on A100 |
 
 **Current Deliverable Status & Limitations:**
 - **Part A (Estimators & Policy Loss):** Complete and tested (49/49 CPU tests passing).
 - **Part B (Formula Verification & E5 Integration):** Complete on both CPU and real Kaggle 2× T4 (`1_runtime_check`, `2_e5`, `3_resume` all PASS per Master Design §5).
-- **Part C (Code, Logs, Method Docs, Error Analysis):** Complete on CPU pilot (`pkl_cpu_pilot_20261220`, reload verified `max_abs_logit_diff == 0.0`, `adapter_sha256=167d9440…ea30`) and E5 GPU smoke logs (`metrics.jsonl`, `rollouts.jsonl`, `summary.json`). **Remaining GPU execution:** full multi-hundred-prompt Sampled PKL training from clean Base and saving the final `.safetensors` LoRA adapter to Drive for Kiệt's held-out test evaluation (E5 verification zips intentionally drop files > 5 MiB).
-- **Non-determinism & single seed:** E5 and resume used `seed=42` on 10 dev prompts; GPU gradient norms vary by up to 2.8% across identical-seed runs. Do not extrapolate accuracy claims from a single pilot seed.
+- **Part C (480-Prompt Production Training, Adapter Handoff & Logs):** **Complete.** Both `20261221_train_sampled_pkl_k8_n480_s42` (`133` signal groups, `266/266` real updates, `0` scaler skips, `10.846 GiB` peak VRAM, `11.30 h` compute) and `20261221_train_mean_field_n480_s42` (`124` signal groups, `245/248` real updates, `3` scaler skips, `11.077 GiB` peak VRAM, `9.76 h` compute) finished all 480 prompts, passed fresh-subprocess `load_llada` reload checks, and are saved with SHA-256 manifests under `outputs/checkpoints/` and `outputs/logs/`.
+- **Pending downstream step:** Held-out `test_200_seed42.jsonl` evaluation (`Base`, `Sampled PKL`, `Adapted Diffu-GRPO`) by Kiệt and paired test error cross-reading (Phong + Kiệt).
+- **Single seed & GPU non-determinism:** Each official branch ran once with `seed=42` per `EXPERIMENT_PROTOCOL.md` §5.3 (no seed cherry-picking); GPU gradient norms vary up to ~2.8% across identical-seed runs. Do not generalize accuracy differences beyond this controlled run without additional seeds.
 
 ---
 
-## 6. Cross-Reading of Real E5 Rollouts & E3 Base Dev Examples
+## 7. Cross-Reading of Real E5 Rollouts & E3 Base Dev Examples
 
-### 6.1 Real Kaggle T4 E5 Rollouts (`rollouts.jsonl`, 10 dev prompts, `G=2`, `temp=0.9`, `128` tokens)
+### 7.1 Real Kaggle T4 E5 Rollouts (`rollouts.jsonl`, 10 dev prompts, `G=2`, `temp=0.9`, `128` tokens)
 
 - **19/20 completions are identical** between Sampled PKL and Mean-Field because both start from the same Base checkpoint and seed; they diverge only on prompt `7`, completion `1`, after prompt `6`'s updates.
 - **Length/format:** `14/20` completions hit `end_index=126` (2 trailing `<|eot_id|><|endoftext|>` tokens), `2/20` lack `</answer>`, `18/20` parse cleanly, and **0** have leftover mask tokens.
@@ -219,15 +304,15 @@ flowchart TD
 | `7` (`main/train/3365`) | `66` | `66, 66` (`[1, 1]`) | `66, 6` (`[1, 0]`) | **Single branch divergence / final-answer slip:** In `MF` `c1`, reasoning finishes with `60 + 6 = 66 dollars` correctly, then writes `<answer>$6$</answer>` (dropping one digit and creating MF's third signal group). |
 | `8` (`main/train/3833`) | `6` | `9, 6` (`[0, 1]`) | `9, 6` (`[0, 1]`) | **Clean arithmetic signal:** `c0` writes `0.7 × 20 = 11` (`20 - 11 = 9`); `c1` computes `0.70 × 20 = 14` (`20 - 14 = 6`). |
 
-### 6.2 E3 Base Dev Paired Summary (`g128` vs `g256`, 20 dev IDs, `temp=0.0`)
+### 7.2 E3 Base Dev Paired Summary (`g128` vs `g256`, 20 dev IDs, `temp=0.0`)
 
 `both_correct=12`, `both_wrong=1`, `fixed (wrong→right)=5`, `regressed (right→wrong)=2`, **`delta_pp = +15.0 pp`** (`14/20 → 17/20`). Dominant failure modes remain **arithmetic slips** (`665`, `5493`, `6404`), **unit/rate conversions** (`957`, `3272`), **constraint misreads / attribute mix-ups** (`702`, `4880`, `6274`), and **lucky wrong reasoning** under outcome-only binary rewards (`4880` `g128`: `$20×1.25=$25` yet outputs `10.00`).
 
 ---
 
-## 7. English Method Notes & Citations for ACL Short Paper (GĐ3 Handoff)
+## 8. English Method Notes & Citations for ACL Short Paper (GĐ3 Handoff)
 
-> **Sampled-Position Pseudo-Likelihood (Sampled PKL).** For a masked diffusion language model $f_\theta$, prompt $x$, and rollout completion $y$ with valid content indices $\mathcal{V}(y)$ (excluding prompt, padding, BOS, EOT, EOS, and mask tokens), the exact leave-one-out pseudo-likelihood objective requires $L = |\mathcal{V}(y)|$ forward passes per sequence. Following the single-token conditional formulation of PADRE (Shankar, 2026) while avoiding multi-layer attention leakage from augmented sequences, *Sampled PKL* uniformly samples $m = \min(K, L)$ distinct positions $\mathcal{S}(y) \subseteq \mathcal{V}(y)$ without replacement and constructs one single-token-masked copy $\tilde{s}^{(i)}$ per position $i \in \mathcal{S}(y)$ to compute $\ell^{\mathrm{PKL}}_{\theta, i}(y \mid x) = \log \operatorname{softmax}(f_\theta(\tilde{s}^{(i)})_i)_{y_i}$. Our *Adapted Diffu-GRPO* baseline shares the identical interface, binary correctness reward, group-normalized advantage, rollout snapshot $\pi_{\mathrm{old}}$, and clean prompt ($p_{\mathrm{drop}} = 0$), differing only in evaluating all $i \in \mathcal{V}(y)$ simultaneously from a single fully masked completion (one-step mean-field approximation; cf. Zhao et al., 2025). We optimize the clipped surrogate objective $-\min(\rho_{b,i} A_b, \operatorname{clip}(\rho_{b,i}, 1-\epsilon, 1+\epsilon) A_b)$ averaged within each valid completion and then across valid completions, without multiplying log-probabilities by $L$ prior to exponentiation. On a single Tesla T4 GPU with NF4 quantization and rank-32 LoRA (`41.9M` trainable parameters), E5 verification confirms peak VRAM of `9.64 GiB` (Sampled PKL) and `9.87 GiB` (mean-field), with rollout generation dominating wall time (`98.2–98.8%`). We further note that small $K=1$ samples frequently land on near-certain tokens whose logit gradient scales as $O(1 - p_{y_i})$, motivating exact microbatched gradient accumulation over larger $K$ (e.g., $K=4$ at `microbatch_size=2`) within the same memory footprint.
+> **Sampled-Position Pseudo-Likelihood (Sampled PKL).** For a masked diffusion language model $f_\theta$, prompt $x$, and rollout completion $y$ with valid content indices $\mathcal{V}(y)$ (excluding prompt, padding, BOS, EOT, EOS, and mask tokens), the exact leave-one-out pseudo-likelihood objective requires $L = |\mathcal{V}(y)|$ forward passes per sequence. Following the single-token conditional formulation of PADRE (Shankar, 2026) while avoiding multi-layer attention leakage from augmented sequences, *Sampled PKL* uniformly samples $m = \min(K, L)$ distinct positions $\mathcal{S}(y) \subseteq \mathcal{V}(y)$ without replacement and constructs one single-token-masked copy $\tilde{s}^{(i)}$ per position $i \in \mathcal{S}(y)$ to compute $\ell^{\mathrm{PKL}}_{\theta, i}(y \mid x) = \log \operatorname{softmax}(f_\theta(\tilde{s}^{(i)})_i)_{y_i}$. Our *Adapted Diffu-GRPO* baseline shares the identical interface, binary correctness reward, group-normalized advantage, rollout snapshot $\pi_{\mathrm{old}}$, and clean prompt ($p_{\mathrm{drop}} = 0$), differing only in evaluating all $i \in \mathcal{V}(y)$ simultaneously from a single fully masked completion (one-step mean-field approximation; cf. Zhao et al., 2025). We optimize the clipped surrogate objective $-\min(\rho_{b,i} A_b, \operatorname{clip}(\rho_{b,i}, 1-\epsilon, 1+\epsilon) A_b)$ averaged within each valid completion and then across valid completions, without multiplying log-probabilities by $L$ prior to exponentiation. Across 480 controlled GSM8K training prompts (`G=2`, `μ=2`, NF4 4-bit `LLaDA-8B-Instruct`, rank-32 LoRA with `41.9M` trainable parameters) on Tesla T4 GPUs, *Sampled PKL* (`K=8` with exact chunked gradient accumulation at `microbatch_size=2`) achieves `266/266` real updates (`0` FP16 overflow skips, `0` PPO-clipped steps, peak VRAM `10.85 GiB`, total compute `11.30 h`), compared with `245/248` real updates (`3` FP16 overflow skips, `7` PPO-clipped steps, `98.0%` grad-clipped updates, peak VRAM `11.08 GiB`, total compute `9.76 h`) for *Adapted Diffu-GRPO*. Notably, `89.5%` (`1,904/2,128`) of single-token-masked positions in *Sampled PKL* are predicted with $p \ge 0.99$ (mean $\ell_{\mathrm{old}} = -0.135$) versus `3.2%` (`126/3,968`, mean $\ell_{\mathrm{old}} = -3.266$) under full-completion masking, explaining why single-token conditional updates exhibit substantially smaller gradient norms ($O(1 - p_{y_i})$) and smoother importance ratios (`[0.938, 1.061]` vs `[0.659, 1.773]`).
 
 **Citations:**
 - Shankar, S. (2026). *Pseudo-Likelihood Training for Reasoning Diffusion Language Models (PADRE).* EACL 2026. <https://aclanthology.org/2026.eacl-long.257/>
@@ -237,7 +322,7 @@ flowchart TD
 
 ---
 
-## 8. Reproducibility Commands
+## 9. Reproducibility Commands
 
 ```powershell
 # Full CPU unit & integration test suite (49 tests)
@@ -248,3 +333,5 @@ python -m pytest tests -v
 # Sampled PKL CPU pilot on prepared GSM8K + SHA-256 adapter reload verification
 python scripts/train_sampled_pkl.py --backend tiny_lora --num-prompts 8 --seed 42 --run-id pkl_cpu_pilot_20261220 --verify-reload
 ```
+
+Production 480-prompt Kaggle T4 training (`20261221_train_sampled_pkl_k8_n480_s42` & `20261221_train_mean_field_n480_s42`) used `notebooks/phase2_train_sampled_pkl_kaggle.ipynb` (`scripts/train.py --config configs/train.yaml` at `origin/main` @ `a02d0d77`). See [KAGGLE_SAMPLED_PKL_RUNBOOK.md](./KAGGLE_SAMPLED_PKL_RUNBOOK.md) for the exact execution and handoff steps.
