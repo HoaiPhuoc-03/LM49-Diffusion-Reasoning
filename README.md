@@ -36,6 +36,18 @@ Cả hai nhánh RL được huấn luyện trên cùng `480` prompt (`G = 2`, `�
 - **Suy giảm gradient do xác suất gần tuyệt đối (*Near-Certainty Attenuation*) & hiệu ứng định dạng:** Trong `Sampled PKL`, `89,5%` vị trí che đơn có $p \ge 0{,}99$ (nhờ ngữ cảnh hai chiều sạch). Đồng thời, **69%–75%** ca sửa đúng ở cả hai nhánh RL (`9/13` ở PKL, `15/20` ở mean-field) đến từ việc sửa lỗi định dạng parser chặt (`parse_rate` tăng từ `88,5%` lên `90,0%–90,5%`) hơn là cải thiện lập luận số học.
 - **Đánh đổi chi phí tính toán:** Pha tối ưu của `Sampled PKL` (`K = 8`) tốn thời gian gấp **8,22×** mỗi nhóm tín hiệu (`34,28 s` vs. `4,17 s`), nhưng vì pha sinh rollout chiếm `88,8%–98,6%` thời gian chạy nên tổng thời gian train thuần chỉ tăng **+17,8%** (`11,30 h` vs. `9,59 h`), còn VRAM đỉnh **thấp hơn** (`10,85` vs. `11,08 GiB`) nhờ chunked microbatch backward.
 
+### 2.1. Mở rộng đánh giá đa ngôn ngữ Zero-Shot (`EN → VI` trên `Vi-GSM8K-50`, $N = 50$)
+
+Nhóm đánh giá zero-shot đúng 3 checkpoint chính thức trên tập song ngữ đã kiểm duyệt thủ công [`data/splits/vi_test_50_seed42.jsonl`](data/splits/vi_test_50_seed42.jsonl) (50 câu ghép cặp 1–1 từ `hllj/vi_gsm8k` với `test_200_seed42.jsonl`, giữ nguyên pipeline suy luận và parser chặt; xem phân tích đầy đủ tại [docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md](docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md)):
+
+| Mô hình | `EN-50` Acc (%) | `VI-50` Acc (%) | `VI-50` Parse Rate (%) | $\Delta_{\text{VI}-\text{EN}}$ (McNemar $p$) | $\Delta_{\text{VI}}$ vs. Base (McNemar $p$) |
+|---|---:|---:|---:|---|---|
+| **`Base`** (`LLaDA-8B-Instruct`) | 80,0 (40/50) | **16,0** (8/50) | 80,0 (40/50) | `-64,0 pp` ($4{,}66 \times 10^{-10}$) | — |
+| **`Adapted Diffu-GRPO`** (`mean_field`) | 70,0 (35/50) | **22,0** (11/50) | **90,0** (45/50) | `-48,0 pp` ($8{,}43 \times 10^{-6}$) | `+6,0 pp` (`0,5488`, NS) |
+| **`Sampled PKL`** (`K=8, mb=2`) | 74,0 (37/50) | **22,0** (11/50) | 84,0 (42/50) | `-52,0 pp` ($2{,}56 \times 10^{-6}$) | `+6,0 pp` (`0,5078`, NS) |
+
+- Cả 3 mô hình suy giảm mạnh khi chuyển sang tiếng Việt ($p < 10^{-5}$) do độ phân mảnh tokenizer tăng **1,63×** (`139,9 → 227,6` prompt tokens) và lỗi ghép lệch mảnh âm tiết có dấu trong giải mã khuếch tán song song (`block_length = 32`); tuy vậy, cả hai adapter RL tiếng Anh đều tăng định hướng **+6,0 pp** so với `Base` nhờ chuyển giao kỷ luật định dạng `<answer>\boxed{...}</answer>` (`parse_rate` tăng từ `80,0%` lên `84,0%–90,0%`).
+
 ## 3. Cấu trúc kho mã nguồn
 
 Xem chi tiết đầy đủ tại [docs/REPOSITORY_STRUCTURE.md](docs/REPOSITORY_STRUCTURE.md).
@@ -124,19 +136,35 @@ PYTHONPATH=src python scripts/analyze_task_c.py \
   --expected-ids <DATA_DIR>/test_200_seed42.jsonl
 ```
 
+### 5.6. Đánh giá mở rộng đa ngôn ngữ Zero-Shot (`Vi-GSM8K-50`)
+Notebook Kaggle tự chứa (`GPU T4 x2`): [notebooks/phase2_eval_vi_gsm8k_kaggle.ipynb](notebooks/phase2_eval_vi_gsm8k_kaggle.ipynb). Kiểm toán và phân tích thống kê song ngữ trên CPU:
+```bash
+PYTHONPATH=src python scripts/analyze_vi_transfer.py \
+  --vi-ids data/splits/vi_test_50_seed42.jsonl \
+  --vi-base <VI_EVAL_DIR>/base_vi.jsonl \
+  --vi-adapted <VI_EVAL_DIR>/adapted_vi.jsonl \
+  --vi-sampled <VI_EVAL_DIR>/sampled_vi.jsonl \
+  --en-base <EVAL_DIR>/base.jsonl \
+  --en-adapted <EVAL_DIR>/adapted.jsonl \
+  --en-sampled <EVAL_DIR>/sampled.jsonl \
+  --output-json <VI_EVAL_DIR>/vi_transfer_audit.json
+```
+
 ## 6. Dữ liệu, Checkpoint & Tài liệu chính
 
 - **Kho lưu trữ hiện vật trên Google Drive**: [Thư mục LM49 trên Google Drive](https://drive.google.com/drive/folders/1Mie9v9vdk3z3Mu7DCRKvY-sH98L1bo3i) gồm:
   - `datasets/gsm8k-main-prepared/`: tập train/dev/test và tập kiểm thử cố định `test_200_seed42.jsonl` (SHA-256: `0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff`).
+  - [`datasets/vi-gsm8k-50/`](https://drive.google.com/drive/folders/1yfCJiqdmXnWh--YSx4Xbh8RWqG5Tf41B): tập kiểm thử song ngữ tiếng Việt `vi_test_50_seed42.jsonl` (SHA-256: `714d632402683bfff8b020bf922e2f13ac3bf386dc325d42e438f4399ebc764d`) và `vi_test_50_manifest.json`.
   - `checkpoints/`: hai adapter LoRA chính thức — `Adapted Diffu-GRPO` (`4a96e39c...91cdf`) và `Sampled PKL` (`ee2c2585...bae93`).
-  - `large_outputs/`: nhật ký huấn luyện và toàn bộ dự đoán 200 câu test (`task_c_results/`).
+  - `large_outputs/`: nhật ký huấn luyện, toàn bộ dự đoán 200 câu test tiếng Anh (`task_c_results/`) và 50 câu test tiếng Việt ([`task_c_vi_results/`](https://drive.google.com/drive/folders/1SfJKKtYZcULIGL_tUfi0-0MEQD6iZXuc)).
   - `final_submission/`: gói nén mã nguồn, dữ liệu và notebook nộp cuối kỳ.
 - **Tài liệu kỹ thuật chính**:
   - Thiết kế hệ thống: [docs/phase_1/06_MASTER_DESIGN.md](docs/phase_1/06_MASTER_DESIGN.md)
   - Giao thức thực nghiệm khóa: [docs/phase_2/EXPERIMENT_PROTOCOL.md](docs/phase_2/EXPERIMENT_PROTOCOL.md)
   - Kiểm chứng phương pháp & estimator: [docs/phase_2/METHOD_CHECKS.md](docs/phase_2/METHOD_CHECKS.md)
   - Chi phí huấn luyện & động học GPU: [docs/phase_2/TRAIN_COST.md](docs/phase_2/TRAIN_COST.md)
-  - Kết quả thực nghiệm & phân tích lỗi: [docs/phase_2/RESULTS_AND_ANALYSIS.md](docs/phase_2/RESULTS_AND_ANALYSIS.md)
+  - Kết quả thực nghiệm & phân tích lỗi (EN-200): [docs/phase_2/RESULTS_AND_ANALYSIS.md](docs/phase_2/RESULTS_AND_ANALYSIS.md)
+  - Mở rộng đánh giá đa ngôn ngữ Zero-Shot (Vi-GSM8K-50): [docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md](docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md)
 
 ## 7. Tài liệu tham khảo & Nguồn kế thừa
 
@@ -144,4 +172,5 @@ PYTHONPATH=src python scripts/analyze_task_c.py \
 - **d1 / diffu-GRPO**: Siyan Zhao et al. (2025). *d1: Scaling Reasoning in Diffusion Large Language Models via Reinforcement Learning*. arXiv:2504.12216. https://github.com/dllm-reasoning/d1
 - **LLaDA-8B-Instruct**: Shen Nie et al. (2025). *Large Language Diffusion Models*. https://huggingface.co/GSAI-ML/LLaDA-8B-Instruct
 - **GSM8K**: Karl Cobbe et al. (2021). *Training Verifiers to Solve Math Word Problems*. https://huggingface.co/datasets/openai/gsm8k
+- **Vi-GSM8K**: `hllj/vi_gsm8k` (`vi_test.json`, commit `ea73073230d47321ee7f3b7e54934b827e13237a`, dùng làm nguồn tinh lọc tập song ngữ `Vi-GSM8K-50`). https://huggingface.co/datasets/hllj/vi_gsm8k
 - **Thư viện mã nguồn mở**: PyTorch, Hugging Face Transformers, PEFT (LoRA), bitsandbytes (NF4 4-bit), và ACL Style Files (`acl-org/acl-style-files`).

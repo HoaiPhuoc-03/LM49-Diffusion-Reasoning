@@ -1,0 +1,118 @@
+{
+  "dataset_name": "Vi-GSM8K-50 (Curated Parallel Vietnamese Evaluation Subset)",
+  "source_vi_dataset": "hllj/vi_gsm8k",
+  "source_vi_file": "vi_test.json",
+  "source_vi_revision": "ea73073230d47321ee7f3b7e54934b827e13237a",
+  "source_vi_sha256": "16e40d90d54121bb01106e5e85af79c9376e54cee082a5ef1667b62ffa2bdf94",
+  "paired_en_subset": "test_200_seed42.jsonl",
+  "paired_en_sha256": "0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff",
+  "selection_seed": 42,
+  "count": 50,
+  "auto_filter_summary": {
+    "en_pool_size": 200,
+    "auto_passed": 183,
+    "auto_rejected": 17
+  },
+  "manual_bilingual_exclusions": [
+    {
+      "id": "main/test/13",
+      "reason": "Ambiguous MT ('2 more' -> '2 chiếc hơn') and untranslated 'door-to-door'"
+    },
+    {
+      "id": "main/test/1140",
+      "reason": "Broken MT grammar for nested subtraction ('3 ít hơn 6... 1 ít hơn 3')"
+    },
+    {
+      "id": "main/test/257",
+      "reason": "Corrupted text artifact in Vietnamese translation ('gỗ đỏ đ mass 10 feet')"
+    },
+    {
+      "id": "main/test/940",
+      "reason": "Critical mathematical mistranslation ('8 in a row, 7 rows each for 5 schools' -> '8 hàng và tổng cộng 7 hàng')"
+    },
+    {
+      "id": "main/test/1099",
+      "reason": "Spurious GPT-3.5 meta-prefix ('Câu hỏi yêu cầu tính...')"
+    },
+    {
+      "id": "main/test/313",
+      "reason": "Ambiguous MT of age ratio ('half as old as Cera' -> 'trẻ hơn một nửa so với Cera')"
+    }
+  ],
+  "number_format_normalizations": [
+    {
+      "id": "main/test/629",
+      "edits": [
+        "25.000->25,000"
+      ]
+    },
+    {
+      "id": "main/test/778",
+      "edits": [
+        "2,00->2.00",
+        "1,00->1.00",
+        "3,00->3.00"
+      ]
+    },
+    {
+      "id": "main/test/1206",
+      "edits": [
+        "250.000->250,000"
+      ]
+    }
+  ],
+  "raw_sha256": "714d632402683bfff8b020bf922e2f13ac3bf386dc325d42e438f4399ebc764d",
+  "canonical_dataset_sha256": "1b9434ef81fd8a56bcf93119d44f18dc1135f34770c2cb296e1c48743fddb37f",
+  "ids": [
+    "main/test/1",
+    "main/test/114",
+    "main/test/118",
+    "main/test/120",
+    "main/test/130",
+    "main/test/141",
+    "main/test/186",
+    "main/test/217",
+    "main/test/228",
+    "main/test/255",
+    "main/test/262",
+    "main/test/292",
+    "main/test/318",
+    "main/test/350",
+    "main/test/365",
+    "main/test/440",
+    "main/test/447",
+    "main/test/457",
+    "main/test/460",
+    "main/test/466",
+    "main/test/471",
+    "main/test/514",
+    "main/test/539",
+    "main/test/563",
+    "main/test/629",
+    "main/test/692",
+    "main/test/735",
+    "main/test/778",
+    "main/test/781",
+    "main/test/788",
+    "main/test/859",
+    "main/test/877",
+    "main/test/897",
+    "main/test/929",
+    "main/test/995",
+    "main/test/1000",
+    "main/test/1010",
+    "main/test/1083",
+    "main/test/1093",
+    "main/test/1104",
+    "main/test/1182",
+    "main/test/1197",
+    "main/test/1205",
+    "main/test/1206",
+    "main/test/1220",
+    "main/test/1266",
+    "main/test/1280",
+    "main/test/1301",
+    "main/test/1308",
+    "main/test/1309"
+  ]
+}

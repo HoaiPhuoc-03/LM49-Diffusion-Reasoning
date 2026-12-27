@@ -9,6 +9,8 @@
 !/data/**/manifest.json
 !/data/**/manifest.yaml
 !/data/**/manifest.yml
+!/data/splits/vi_test_50_seed42.jsonl
+!/data/splits/vi_test_50_manifest.json
 !/data/**/*.py
 !/data/**/*.sh
 /outputs/**

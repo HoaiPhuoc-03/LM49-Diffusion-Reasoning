@@ -98,7 +98,24 @@ Vì sao `Sampled PKL` bảo toàn chính sách gốc (`51,5%` đổi text, `0,0 
 | **`main/test/209`** (`145`) | `1450` (✗) | `1450` (✗) | `1450` (✗) | Cả 3 cùng sai | **Đổi đơn vị (lệch 10×):** Cả 3 tính đúng `$34.800` cho 20 tá cốc nhưng đều viết `"since a dozen 24 cups"` rồi chia cho `24` thay vì `240`. |
 | **`main/test/13`** (`18`) | `30` (✗) | `36` (✗) | `miss` (✗) | Cả 3 cùng sai | **Đại số nhiều bước:** Base (`30`) & MF (`36`) biến đổi sai `(2x/3)-2`; PKL dừng giữa chừng và không ghi đáp án cuối (`missing`). |
 
-*(★ Đề xuất 3 ví dụ đưa vào thân bài Mục 6 của bài báo ACL: `main/test/1149`, `main/test/6` và `main/test/451` — minh họa đủ 3 cơ chế cốt lõi: sửa suy luận thật, sửa định dạng parser chặt, và trượt chính sách ở mean-field vs. bảo toàn ở PKL; cả 10 ví dụ đặt ở Appendix C.)*
+*(★ Đề xuất 3 ví dụ đưa vào thân bài Mục 6 của bài báo ACL: `main/test/1149`, `main/test/6` và `main/test/451` — minh họa đủ 3 cơ chế cốt lõi: sửa suy luận thật, sửa định dạng parser chặt, và trượt chính sách ở mean-field vs. bảo toàn ở PKL; cả 10 ví dụ đặt ở Appendix B.)*
+
+---
+
+## 5.2. Đánh giá Mở rộng Đa ngôn ngữ Zero-Shot (`EN → VI` trên `Vi-GSM8K-50`)
+
+Để kiểm tra khả năng chuyển giao đa ngôn ngữ của các adapter RL huấn luyện trên tiếng Anh mà không huấn luyện lại mô hình và không chạm vào mã lõi, nhóm tinh lọc và kiểm duyệt thủ công 50 câu tiếng Việt ghép cặp 1–1 theo `source_index` từ `hllj/vi_gsm8k` (`ea730732...`) với `test_200_seed42.jsonl` ([`data/splits/vi_test_50_seed42.jsonl`](../../data/splits/vi_test_50_seed42.jsonl), SHA-256 `714d6324...`), sau đó đánh giá zero-shot cùng 3 checkpoint chính thức trên Kaggle `GPU T4 x2` ([`notebooks/phase2_eval_vi_gsm8k_kaggle.ipynb`](../../notebooks/phase2_eval_vi_gsm8k_kaggle.ipynb), `169,3 phút`, khớp 5/5 `code_sha256`, `0/150` sai lệch chấm lại CPU). Chi tiết đầy đủ trình bày tại [`VI_CROSS_LINGUAL_ANALYSIS.md`](./VI_CROSS_LINGUAL_ANALYSIS.md).
+
+| Mô hình | `EN-50` Acc (%) | `VI-50` Acc (%) | `VI-50` Parse Rate (%) | `VI-50` Cận trên nới lỏng\* | $\Delta_{\text{VI}-\text{EN}}$ (McNemar $p$) | $\Delta_{\text{VI}}$ vs. Base (McNemar $p$) |
+|---|---:|---:|---:|---:|---|---|
+| **`Base`** (`LLaDA-8B-Instruct`) | 80,0 (40/50) | **16,0** (8/50) | 80,0 (40/50) | 24,0 (12/50) | **-64,0 pp** ($4{,}66 \times 10^{-10}$) | — |
+| **`Adapted Diffu-GRPO`** (`mean_field`) | 70,0 (35/50) | **22,0** (11/50) | **90,0** (45/50) | 26,0 (13/50) | **-48,0 pp** ($8{,}43 \times 10^{-6}$) | **+6,0 pp** (`0,5488`, NS) |
+| **`Sampled PKL`** (`K=8, mb=2`) | 74,0 (37/50) | **22,0** (11/50) | 84,0 (42/50) | 28,0 (14/50) | **-52,0 pp** ($2{,}56 \times 10^{-6}$) | **+6,0 pp** (`0,5078`, NS) |
+
+*\*Cận trên nới lỏng cộng thêm các thẻ `invalid` vẫn chứa đúng số đáp án chuẩn (`+4 / +2 / +3`).*
+
+- **Nguyên nhân suy giảm sâu (`-48` đến `-64 pp`, $p < 10^{-5}$):** Độ dài prompt tăng **1,63×** (`139,9 → 227,6` tokens) dưới tokenizer LLaDA, làm chặt trần 256 token và phát sinh lỗi ghép lệch mảnh âm tiết có dấu trong giải mã khuếch tán song song (`block_length = 32`); `31–34/50` câu mỗi mô hình parse được số nhưng sai kết quả.
+- **Chuyển giao kỷ luật định dạng (`+6,0 pp` định hướng trên tiếng Việt):** Trái với tiếng Anh, cả hai adapter RL đều cao hơn `Base` `+6,0 pp` (chưa đạt ý nghĩa thống kê ở $n = 50$) nhờ loại bỏ đơn vị/lặp từ tiếng Việt trong `<answer>` (`Adapted Diffu-GRPO` giảm lỗi parse từ `10 → 5`, `5/7` ca sửa đúng là sửa format; `Sampled PKL` sửa `2` parse + `4` số học với mức trôi văn bản thấp `54,0%` vs. `88,0%`). Trên `3/50` câu tự chuyển mã sang lập luận tiếng Anh, `Base` và `Sampled PKL` đạt `2/3` (`66,7%`).
 
 ---
 
@@ -112,7 +129,7 @@ Vì sao `Sampled PKL` bảo toàn chính sách gốc (`51,5%` đổi text, `0,0 
 1. **Một seed và khởi tạo LoRA $A$ độc lập giữa hai nhánh:** Mỗi nhánh chỉ chạy 1 lần (`seed = 42`); ngoài ra `scripts/train.py` (`run_llada_training`) chưa gọi `torch.manual_seed(cfg.run.seed)` trước `load_llada()`, khiến 2 nhánh có ma trận LoRA $A$ độc lập ($|r| \le 0{,}007$) dù chính sách khởi đầu trùng hệt nhau ($B = 0$). Do đó chưa tách riêng hoàn toàn tác động của estimator khỏi nhiễu khởi tạo.
 2. **Ngân sách nhỏ và tín hiệu thưa:** Với $G = 2$ và reward nhị phân, chỉ `25,0%–27,7%` prompt có tín hiệu (`238–266` bước cập nhật thật, ~2,5% quy mô 10.000 bước của PADRE).
 3. **Lệch độ dài train–eval và không có KL:** Train dùng `gen_length = 128` (`64` bước) và `kl_coef = 0,0`, còn eval dùng `gen_length = 256` (`128` bước).
-4. **Độ lớn mẫu kiểm định và phạm vi benchmark / biến thể:** Với $N = 200$ câu test (bán khoảng Wilson $\approx \pm 6{,}2\text{ pp}$), các chênh lệch dưới `~5–6 pp` khó đạt ý nghĩa thống kê. Thực nghiệm giới hạn ở GSM8K tiếng Anh (`vi_gsm8k` bị loại từ E0 do 40,6% prompt vượt 200 token dưới tokenizer LLaDA) và cô lập đúng cặp `Sampled PKL` vs. `Adapted Diffu-GRPO` (`p_mask_prompt = 0`), chưa mở rộng sang `PKL+ / PKL-U / PKL-T` do ràng buộc ngân sách (~16 h GPU/biến thể) và hiện tượng rò rỉ chú ý nhiều tầng của chuỗi mở rộng (theo [`06_MASTER_DESIGN.md`](../phase_1/06_MASTER_DESIGN.md)).
+4. **Độ lớn mẫu kiểm định và phạm vi benchmark / biến thể:** Với $N = 200$ câu test tiếng Anh (bán khoảng Wilson $\approx \pm 6{,}2\text{ pp}$), các chênh lệch dưới `~5–6 pp` khó đạt ý nghĩa thống kê. Huấn luyện RL giới hạn ở GSM8K tiếng Anh (`vi_gsm8k` không dùng để train do 40,6% prompt vượt 200 token dưới tokenizer LLaDA ở E0; đánh giá mở rộng zero-shot `Vi-GSM8K-50` ở Mục 5.2 có cỡ mẫu $n = 50$) và cô lập đúng cặp `Sampled PKL` vs. `Adapted Diffu-GRPO` (`p_mask_prompt = 0`), chưa mở rộng sang `PKL+ / PKL-U / PKL-T` do ràng buộc ngân sách (~16 h GPU/biến thể) và hiện tượng rò rỉ chú ý nhiều tầng của chuỗi mở rộng (theo [`06_MASTER_DESIGN.md`](../phase_1/06_MASTER_DESIGN.md)).
 
 **Hướng cải tiến dựa trên bằng chứng (Future Work):**
 1. Cố định `torch.manual_seed` trước `get_peft_model` và chạy lặp nhiều seed ($\ge 3$ seed) để tách bạch ảnh hưởng của estimator.
