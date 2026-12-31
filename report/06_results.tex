@@ -52,18 +52,18 @@ No pairwise EM gap is significant ($p>0.52$; Tables~\ref{tab:en_main}--\ref{tab:
 
 \begin{table}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{3.0pt}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
 Metric & MF & PKL ($K{=}8$) & Ratio \\
 \midrule
-Signal groups / 480 & 120 (25.0\%) & 133 (27.7\%) & 1.11$\times$ \\
-Updates / tries (skips) & 238/240 (2) & \textbf{266/266 (0)} & 1.12$\times$ \\
-Med.\ \texttt{grad\_norm} (clip\%) & 3.10 (97.5\%) & \textbf{0.217 (17.3\%)} & 0.07$\times$ \\
-Max PPO \texttt{clip\_frac} ($\mu{=}1$) & 1.98\% & \textbf{0.00\%} & -- \\
-Opt.\ / signal group & 4.17~s & 34.28~s & \textbf{8.22$\times$} \\
-Pure / wall-clock (h) & 9.59 / 9.72 & 11.30 / 11.60 & 1.18$\times$ \\
+Signal grp / 480 & 120 (25.0\%) & 133 (27.7\%) & 1.11$\times$ \\
+Updates (skips) & 238/240 (2) & \textbf{266/266 (0)} & 1.12$\times$ \\
+\texttt{grad\_norm} (clip\%) & 3.10 (97.5\%) & \textbf{0.217 (17.3\%)} & 0.07$\times$ \\
+Max PPO clip ($\mu{=}1$) & 1.98\% & \textbf{0.00\%} & -- \\
+Opt.\ / signal grp & 4.17~s & 34.28~s & \textbf{8.22$\times$} \\
+Pure / wall (h) & 9.59 / 9.72 & 11.30 / 11.60 & 1.18$\times$ \\
 Peak VRAM (GiB) & 11.08 & \textbf{10.85} & 0.98$\times$ \\
 Eval 200 (s/it; h) & 83.5; 4.64 & 87.2; 4.84 & 1.04$\times$ \\
 \bottomrule
