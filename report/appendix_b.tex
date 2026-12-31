@@ -45,7 +45,7 @@ Both RL training rewards and test evaluation invoke the frozen exact-numeric sco
 \begin{enumerate}\footnotesize\itemsep1pt
 \item \textbf{Segmentation:} Truncate at the first stop token (\texttt{<|eot\_id|>} or \texttt{<|endoftext|>}), then keep only text after the last \texttt{</reasoning>}. Empty text yields \texttt{missing}.
 \item \textbf{Extraction priority:} (a) \texttt{<answer>} tags (closed or unclosed), including marked candidates between consecutive tags; (b) explicit line/prose labels (\texttt{\#\#\#\#}, ``final answer is'', ``answer:'') or \texttt{\textbackslash boxed\{...\}} spans (unmatched \texttt{\textbackslash boxed\{} produces an empty invalid candidate); (c) last line only if strictly numeric; otherwise \texttt{missing}.
-\item \textbf{Normalization \& validation:} Strip backticks, trailing \texttt{.} or \texttt{!}, Unicode minus (\texttt{$-$}), wrapping delimiters (\texttt{\$...\$}, \texttt{\textbackslash(...\textbackslash)}, \texttt{\textbackslash[...\textbackslash]}, \texttt{**...**}), and a leading bare \texttt{\$}. Accept only whole scalars (optional commas), slash fractions, or \texttt{\textbackslash frac/\textbackslash dfrac/\textbackslash tfrac}. Trailing units (e.g., ``hours''), escaped \texttt{\textbackslash\$} or \texttt{\textbackslash\%}, nested braces, or prose yield \texttt{invalid}. Multiple distinct values yield \texttt{conflict}.
+\item \textbf{Normalization \& validation:} Strip backticks, trailing \texttt{.} or \texttt{!}, Unicode minus (\texttt{U+2212}), wrapping delimiters (\texttt{\$...\$}, \texttt{\textbackslash(...\textbackslash)}, \texttt{\textbackslash[...\textbackslash]}, \texttt{**...**}), and a leading bare \texttt{\$}. Accept only whole scalars (optional commas), slash fractions, or \texttt{\textbackslash frac/\textbackslash dfrac/\textbackslash tfrac}. Trailing units (e.g., ``hours''), escaped \texttt{\textbackslash\$} or \texttt{\textbackslash\%}, nested braces, or prose yield \texttt{invalid}. Multiple distinct values yield \texttt{conflict}.
 \item \textbf{Reward:} Binary \texttt{1} iff status is \texttt{ok} and the exact \texttt{Fraction} value equals the GSM8K gold reference; else \texttt{0}.
 \end{enumerate}
 
@@ -87,18 +87,18 @@ Table~\ref{tab:app_vi_examples} lists 6 curated bilingual examples comparing Eng
 \toprule
 ID (Gold) & EN Outcome & Vietnamese Output Summary (Base / MF / PKL) & Mechanism \\
 \midrule
-% [VI-DIACRITICS CHECK] literal Vietnamese snippets: "giờ.", "ột nửa"
+% [VI-DIACRITICS CHECK] literal Vietnamese snippets in row below (id 228)
 \texttt{228} (1) & Base \checkmark; RL \texttt{inv} & Base: \texttt{inv} (\texttt{\textbackslash boxed\{1\} giờ.}, split ``ột nửa'') $\cdot$ MF: \textbf{1} $\cdot$ PKL: \textbf{1.0} & Format transfer: both RL adapters drop trailing unit from \texttt{<answer>}. \\
-% [VI-DIACRITICS CHECK] literal Vietnamese snippet: "viên bi bi bi bi"
+% [VI-DIACRITICS CHECK] literal Vietnamese snippet in row below (id 262)
 \texttt{262} (270) & All 3 \checkmark & Base: \texttt{inv} (\texttt{\textbackslash boxed\{270 viên bi bi bi bi\}}) $\cdot$ MF: \textbf{270} $\cdot$ PKL: \textbf{270} & Diffusion repetition suppressed inside answer tags by RL reward. \\
 \texttt{114} (6) & All 3 \checkmark & Base: 300 (stops after $1800/6$) $\cdot$ MF: \textbf{6} $\cdot$ PKL: \textbf{6} & Multi-step completion: both RL adapters finish $300/50=6$. \\
-% [VI-DIACRITICS CHECK] literal Vietnamese snippets: "tuần/tháng", "Tììm", "tổng sốống"
+% [VI-DIACRITICS CHECK] literal Vietnamese snippets in row below (id 120)
 \texttt{120} (240) & All 3 \checkmark & Base \& PKL: 60 (omit $\times 4$ tuần/tháng; ``Tììm'', ``tổng sốống'') $\cdot$ MF: 1200 & Cross-lingual reasoning collapse: perfect on EN, all wrong on VI. \\
 % [VI-DIACRITICS CHECK] literal Vietnamese snippet: "Con ch{3}" (ASCII safe except context)
 \texttt{1205} (4) & All 3 \checkmark & Base \& PKL: \texttt{inv} (copies prompt, emits \texttt{Con ch\{3\}}) $\cdot$ MF: \textbf{4} ($8+x=12$) & Corrupted diffusion token in Base/PKL; recovered by MF. \\
 \texttt{318} (123) & Base/MF \checkmark; PKL $\times$ & All 3 code-switch to EN (\textit{``Let M represent\ldots''}): Base \& PKL: \textbf{123}; MF derives 123 but cuts \texttt{\textbackslash boxed\{123>} at tok.~254 & Code-switching reduces subword noise, yet 256-tok.\ cap still clips output. \\
 \bottomrule
 \end{tabularx}
-\caption{Six curated bilingual examples from \texttt{Vi-GSM8K-50} (IDs prefixed \texttt{main/test/}). Bold indicates exact match. \textbf{Note:} check Vietnamese UTF-8 handling in \texttt{main.tex} before compiling on LetX (see source comments).}
+\caption{Six curated bilingual examples from \texttt{Vi-GSM8K-50} (IDs prefixed \texttt{main/test/}). Bold indicates exact match.}
 \label{tab:app_vi_examples}
 \end{table*}

@@ -22,6 +22,8 @@
 | `\cite{shankar2026padre}` | PADRE / PKL (Shankar, EACL 2026) | `05_setup.tex`, `06_results.tex` |
 | `\cite{hllj_vigsm8k}` | `hllj/vi_gsm8k` (Hugging Face dataset, commit `ea730732`) | `05_setup.tex` |
 
+> **Nhắc kiểm tra trích dẫn thư viện (Google Docs GĐ3 §3):** khi khớp với `references.bib` của Phong, nhớ xác nhận có cite riêng cho **`PEFT`** và **`bitsandbytes`** chưa (hiện `05_setup.tex` đang cite `hu2022lora` và `dettmers2023qlora`).
+
 ## 2. Các `\label{...}` và `\ref{...}` cần khớp với Phong & Thi
 
 - **Do Kiệt định nghĩa:** `\label{sec:setup}`, `\label{sec:results}`, `\label{tab:en_main}`, `\label{tab:en_paired}`, `\label{tab:train_cost}`, `\label{tab:vi_transfer}`, `\label{app:prompt_parser_errors}`, `\label{tab:app_en_examples}`, `\label{tab:app_vi_examples}`

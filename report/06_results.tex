@@ -24,8 +24,8 @@ Official evaluations lock Thi's \textbf{Adapted Diffu-GRPO} (\texttt{MF}, \textt
 
 \begin{table}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{3.0pt}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
 \begin{tabular}{@{}lccccr@{}}
 \toprule
 Model & EM & 95\% CI & Parse & Acc$|$OK & Tok \\
@@ -41,8 +41,8 @@ Sampled PKL & \textbf{73.50} & [66.98, 79.13] & 90.00 & 81.67 & 230.9 \\
 
 \begin{table}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.5pt}
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
 \begin{tabular}{@{}lccccr@{}}
 \toprule
 Pair & $+$/$-$ & $\Delta$ & $p$ & Boot CI & Drift \\
@@ -52,7 +52,7 @@ MF vs.\ Base & 20/25 & $-2.50$ & 0.5515 & $[-9.5, +4.0]$ & 82.0\% \\
 PKL vs.\ MF & 22/17 & $+2.50$ & 0.5224 & $[-3.5, +8.5]$ & 87.0\% \\
 \bottomrule
 \end{tabular}
-\caption{Paired EN-200 transitions ($\Delta$ pp, McNemar $p$, bootstrap 95\% CI, $B=10{,}000$, raw drift). Parse/num splits: PKL vs.\ Base (9,4)/(7,6); MF vs.\ Base (15,5)/(14,11); PKL vs.\ MF (13,9)/(11,6). Shared ok: 134, 122, 125.}
+\caption{Paired EN-200 transitions ($\Delta$ pp, McNemar $p$, bootstrap 95\% CI, $B=10{,}000$, raw drift). Parse/num splits: PKL vs.\ Base (9,4)/(7,6); MF vs.\ Base (15,5)/(14,11); PKL vs.\ MF (13,9)/(11,6). Both correct: 134, 122, 125.}
 \label{tab:en_paired}
 \end{table}
 
@@ -89,8 +89,8 @@ Three starred cases capture core EN patterns (all 10 EN + 6 VI in Appendix~\ref{
 
 \begin{table}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.4pt}
+\scriptsize
+\setlength{\tabcolsep}{1.9pt}
 \begin{tabular}{@{}lccccr@{}}
 \toprule
 Model & EN-50 & VI-50 & Parse & Len.$^*$ & $\Delta_{\text{VI}-\text{EN}}$ ($p$) \\
