@@ -79,7 +79,7 @@ ID (Gold) & EN Outcome & Vietnamese Output Summary (Base / MF / PKL) & Mechanism
 \texttt{262} (270) & All 3 \checkmark & Base: \texttt{inv} (\texttt{\textbackslash boxed\{270 vien bi bi bi bi\}} [``marbles...'']) $\cdot$ MF: \textbf{270} $\cdot$ PKL: \textbf{270} & Diffusion repetition suppressed inside answer tags by RL reward. \\
 \texttt{114} (6) & All 3 \checkmark & Base: 300 (stops after $1800/6$) $\cdot$ MF: \textbf{6} $\cdot$ PKL: \textbf{6} & Multi-step completion: both RL adapters finish $300/50=6$. \\
 \texttt{120} (240) & All 3 \checkmark & Base \& PKL: 60 (omit $\times 4$ \textit{tuan/thang} [``wk/mo'']; ``Tiim'', ``tong soong'' [garbled ``Find'', ``total'']) $\cdot$ MF: 1200 & Cross-lingual reasoning collapse: perfect on EN, all wrong on VI. \\
-\texttt{1205} (4) & All 3 \checkmark & Base \& PKL: \texttt{inv} (copies prompt, emits \texttt{Con ch\{3\}}) $\cdot$ MF: \textbf{4} ($8+x=12$) & Corrupted diffusion token in Base/PKL; recovered by MF. \\
+\texttt{1205} (4) & All 3 \checkmark & Base \& PKL: \texttt{inv} (copies prompt, emits \texttt{Con ch\{3\}}) $\cdot$ MF: \textbf{4} ($8{+}x{=}12$) & Corrupted diffusion token in Base/PKL; recovered by MF. \\
 \texttt{318} (123) & Base/MF \checkmark; PKL $\times$ & All 3 code-switch to EN (\textit{``Let M represent\ldots''}): Base \& PKL: \textbf{123}; MF derives 123 but cuts \texttt{\textbackslash boxed\{123>} at tok.~254 & Code-switching reduces subword noise, yet 256-tok.\ cap still clips output. \\
 \bottomrule
 \end{tabular}
