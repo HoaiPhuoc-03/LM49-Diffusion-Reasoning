@@ -1,20 +1,11 @@
 % =====================================================================
-% Section 6: Results and Analysis (~0.90 pages in ACL 2-column format)
+% LetX destination: sections/06_results.tex (~0.90 pages, ACL 2-column)
 % Author: Nguyen Nhan Kiet (24120357)
-% Verified against origin/main @ 8bf43e7:
-%   - docs/phase_2/RESULTS_AND_ANALYSIS.md
-%   - docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md
-%   - docs/phase_2/TRAIN_COST.md (locked Thi MF 4a96e39c + Phong PKL ee2c2585)
-%
-% PLACEHOLDERS TO MATCH WITH main.tex / references.bib ON LETX:
-%   Citations: \cite{shankar2026padre}
-%   Cross-refs: \ref{tab:en_main}, \ref{tab:en_paired},
-%               \ref{tab:train_cost}, \ref{tab:vi_transfer},
-%               \ref{app:prompt_parser_errors}
-% Required packages: amsmath, booktabs
-% Layout note: All 4 tables use compact single-column `table[t]`
-%   (NO \resizebox, NO table*) to prevent float spill pushing Sec. 9 to p.5.
-%   No Vietnamese UTF-8 diacritics appear in this file.
+% Verified against:
+%   - origin/main @ 8bf43e7 (locked Thi MF 4a96e39c + Phong PKL ee2c2585)
+%   - LetX export main.tex, custom.bib
+% Requires ONLY packages already loaded in main.tex (no preamble edits).
+% 100% pure ASCII; all 4 tables single-column table[t] (no \resizebox).
 % =====================================================================
 
 \section{Results and Analysis}
@@ -82,7 +73,7 @@ Eval 200 (s/it; h) & 83.5; 4.64 & 87.2; 4.84 & 1.04$\times$ \\
 \end{table}
 
 \subsection{Cost Trade-Off and Dynamics (RQ3)}
-PKL's optimization is \textbf{8.22$\times$} slower per signal group (Table~\ref{tab:train_cost}), yet generation dominates so pure train rises only \textbf{+17.8\%} (11.30 vs.\ 9.59~h). Microbatching (\texttt{mb=2}) cuts peak VRAM by 0.23~GiB (both peaks at prompt~86, 218 tok). We observe \emph{near-certainty gradient attenuation}: $\|\nabla_z\log p_\theta(y_i|y_{-i},x)\|_2\le\sqrt{2}(1-p_{y_i})$, and \textbf{89.5\%} (1{,}904/2{,}128) of PKL positions satisfy $p\ge 0.99$ ($\ell_{\mathrm{old}}=-0.135$) vs.\ \textbf{3.2\%} for MF in Phong's reference run ($\ell_{\mathrm{old}}=-3.266$). Thus MF has $\sim$14$\times$ larger median \texttt{grad\_norm} (97.5\% clipped; under Adam this mainly rebalances step weights), 2 FP16 skips ($32{,}768\to 8{,}192$), and wider $\mu{=}1$ ratios ([0.689, 1.688] vs.\ [0.938, 1.061]). With $\beta_{\text{KL}}=0$ and only 238--266 updates ($\sim$2.5\% of PADRE's 10k steps \cite{shankar2026padre}), MF drifts further without accuracy gains.
+PKL's optimization is \textbf{8.22$\times$} slower per signal group (Table~\ref{tab:train_cost}), yet generation dominates so pure train rises only \textbf{+17.8\%} (11.30 vs.\ 9.59~h). Microbatching (\texttt{mb=2}) cuts peak VRAM by 0.23~GiB (both peaks at prompt~86, 218 tok). We observe \emph{near-certainty gradient attenuation}: $\|\nabla_z\log p_\theta(y_i|y_{-i},x)\|_2\le\sqrt{2}(1-p_{y_i})$, and \textbf{89.5\%} (1{,}904/2{,}128) of PKL positions satisfy $p\ge 0.99$ ($\ell_{\mathrm{old}}=-0.135$) vs.\ \textbf{3.2\%} for MF in Phong's reference run ($\ell_{\mathrm{old}}=-3.266$). Thus MF has $\sim$14$\times$ larger median \texttt{grad\_norm} (97.5\% clipped; under Adam this mainly rebalances step weights), 2 FP16 skips ($32{,}768\to 8{,}192$), and wider $\mu{=}1$ ratios ([0.689, 1.688] vs.\ [0.938, 1.061]). With $\beta_{\text{KL}}=0$ and only 238--266 updates ($\sim$2.5\% of PADRE's 10k steps \citep{shankar2026padre}), MF drifts further without accuracy gains.
 
 \subsection{Qualitative Errors (EN-200)}
 Three starred cases capture core EN patterns (all 10 EN + 6 VI in Appendix~\ref{app:prompt_parser_errors}): \textbf{(1)~\texttt{1149}} (gold 93): Base (84) and MF (\texttt{inv}) assume May has 4 weeks; only PKL uses 31 days ($3\times 31$). \textbf{(2)~\texttt{6}} (260): Base computes 260 but breaks \texttt{<answer>} tags; both RL fix format. \textbf{(3)~\texttt{451}} (11050): MF computes $170\times 65=10050$, while PKL keeps 11050.

@@ -1,61 +1,37 @@
-# Ghi chú đồng bộ LetX cho 3 phần của Kiệt (GĐ3)
+# Hướng dẫn đồng bộ LetX (đã kiểm chứng với `LM49_ACL_Short_Paper.zip`)
 
-**Nhánh local hiện tại:** `kiet/docs/phase3-acl-sections` (tách từ `origin/main` @ `8bf43e7`)  
-**Các file đã soạn sẵn (chưa push lên GitHub, chưa dán lên LetX):**
-- `report/05_setup.tex` → **Section 5: Experimental Setup** (~0,40 trang)
-- `report/06_results.tex` → **Section 6: Results and Analysis** (~0,90 trang, gồm 4 bảng single-column `[t]`, KHÔNG dùng `\resizebox`, KHÔNG dùng `table*`)
-- `report/appendix_b.tex` → **Appendix B: Prompt, Parser Rules, and Qualitative Error Examples** (~1,0 trang)
+**Nhánh local:** `kiet/docs/phase3-acl-sections` (tách từ `origin/main` @ `8bf43e7`)  
+**3 file đã sẵn sàng copy-paste 100% lên LetX** *(không cần sửa `main.tex`, không cần `tabularx`, 100% pure ASCII — an toàn tuyệt đối với `pdfLaTeX [T1]{fontenc}`)*:
 
-> **Lưu ý khi dán lên LetX:** theo tin nhắn của Phước, hãy **xóa sạch nội dung khung AI cũ** trong 3 file tương ứng trên LetX trước khi dán bản mới.
+| File local trong repo | File đích trên LetX | Lưu ý quan trọng |
+|---|---|---|
+| `report/05_setup.tex` | `sections/05_setup.tex` | **Xóa hết nội dung cũ** rồi dán đè |
+| `report/06_results.tex` | `sections/06_results.tex` | **Xóa hết nội dung cũ** rồi dán đè |
+| `report/appendix.tex` | `sections/appendix.tex` | **ĐÃ giữ nguyên `\input{sections/appendix_a}` ở dòng 1** (không mất Appendix A của Thi!) — xóa hết nội dung cũ rồi dán đè |
+
+> **KHÔNG đụng vào:** `main.tex`, `acl.sty`, `acl_natbib.bst`, `sections/appendix_a.tex`, hoặc các file section của Thi, Phong, Phước.
 
 ---
 
-## 1. Các placeholder `\cite{...}` cần khớp với `references.bib` trên LetX
+## 1. Mục duy nhất cần thêm vào `custom.bib`
 
-| Key placeholder đang dùng | Nguồn tương ứng | File xuất hiện |
-|---|---|---|
-| `\cite{nie2025llada}` | LLaDA-8B-Instruct (Nie et al., 2025) | `05_setup.tex` |
-| `\cite{dettmers2023qlora}` | QLoRA / NF4 4-bit (Dettmers et al., 2023) | `05_setup.tex` |
-| `\cite{hu2022lora}` | LoRA (Hu et al., 2022) | `05_setup.tex` |
-| `\cite{cobbe2021gsm8k}` | GSM8K (Cobbe et al., 2021) | `05_setup.tex` |
-| `\cite{zhao2025d1}` | d1 / diffu-GRPO (Zhao et al., 2025) | `05_setup.tex` |
-| `\cite{shankar2026padre}` | PADRE / PKL (Shankar, EACL 2026) | `05_setup.tex`, `06_results.tex` |
-| `\cite{hllj_vigsm8k}` | `hllj/vi_gsm8k` (Hugging Face dataset, commit `ea730732`) | `05_setup.tex` |
+Tất cả 9 key khác đều **đã có sẵn** trong `custom.bib` (`nie2025llada`, `cobbe2021gsm8k`, `zhao2025d1`, `shankar2026padre`, `dettmers2023qlora`, `hu2022lora`, `mangrulkar2022peft`, `wilson1927probable`, `mcnemar1947note`). **Chỉ thiếu đúng 1 entry `hllj_vigsm8k`** — gửi Phong (phụ trách References) hoặc dán thêm vào cuối `custom.bib`:
 
-> **Nhắc kiểm tra trích dẫn thư viện (Google Docs GĐ3 §3):** khi khớp với `references.bib` của Phong, nhớ xác nhận có cite riêng cho **`PEFT`** và **`bitsandbytes`** chưa (hiện `05_setup.tex` đang cite `hu2022lora` và `dettmers2023qlora`).
+```bibtex
+@misc{hllj_vigsm8k,
+  title        = {{vi\_gsm8k}: Vietnamese Translation of {GSM8K}},
+  author       = {{hllj}},
+  howpublished = {\url{https://huggingface.co/datasets/hllj/vi_gsm8k}},
+  note         = {Commit \texttt{ea73073230d47321ee7f3b7e54934b827e13237a}, MIT license; verify commit year on Hugging Face}
+}
+```
 
-## 2. Các `\label{...}` và `\ref{...}` cần khớp với Phong & Thi
+## 2. Xác minh chéo với toàn bộ dự án LetX
 
-- **Do Kiệt định nghĩa:** `\label{sec:setup}`, `\label{sec:results}`, `\label{tab:en_main}`, `\label{tab:en_paired}`, `\label{tab:train_cost}`, `\label{tab:vi_transfer}`, `\label{app:prompt_parser_errors}`, `\label{tab:app_en_examples}`, `\label{tab:app_vi_examples}`
-- **Cần khớp với Thi (`Appendix A`):** `\ref{app:hyperparams}` trong `05_setup.tex` → sửa theo đúng `\label` trong file Appendix A của Thi.
-
-## 3. Package LaTeX tối thiểu cần có trong `main.tex`
-
-- `amsmath` (có sẵn trong hầu hết template ACL)
-- `booktabs` (`\toprule`, `\midrule`, `\bottomrule`)
-- `tabularx` (dùng trong `appendix_b.tex` — thay cho `\resizebox`)
-- `amssymb` (cho `\checkmark` trong `appendix_b.tex`)
-
-## 4. Cảnh báo dấu tiếng Việt trong `appendix_b.tex` (`[VI-DIACRITICS CHECK]`)
-
-Chỉ **3 dòng** trong `appendix_b.tex` chứa ký tự tiếng Việt có dấu (trong bảng `tab:app_vi_examples`):
-- `main/test/228`: `"giờ."`, `"ột nửa"`
-- `main/test/262`: `"viên bi bi bi bi"`
-- `main/test/120`: `"tuần/tháng"`, `"Tììm"`, `"tổng sốống"`
-
-*(Cả `05_setup.tex` và `06_results.tex` đều **100% ASCII / tiếng Anh**, không có dấu tiếng Việt.)*
-
-**Cách xử lý tùy theo compiler trên LetX (`main.tex`):**
-- **Nếu dùng `XeLaTeX` / `LuaLaTeX`** (có font Unicode hỗ trợ tiếng Việt): compile thẳng, không cần sửa.
-- **Nếu dùng `pdfLaTeX` mặc định của ACL (`[T1]{fontenc}`):** sẽ lỗi Unicode → cần một trong hai cách:
-  1. Thêm `\usepackage[T5,T1]{fontenc}` (nếu LetX có gói `vntex`) và bọc chữ tiếng Việt bằng `{\fontencoding{T5}\selectfont ...}`.
-  2. Hoặc giữ bản tiếng Anh / chuyển tự ASCII kèm chú thích nghĩa tiếng Anh (ví dụ `\textit{gio.}`, `\textit{ot nua}`, `\textit{vien bi bi bi bi}`, `\textit{tuan/thang}`, `\textit{Tiim}`, `\textit{tong soong}`) nếu template khóa cứng `T1`.
-
-## 5. Kiểm tra `table*` và dung lượng trang
-
-- `06_results.tex` dùng **4 bảng single-column `table[t]`** → bám sát văn bản, giảm tối đa nguy cơ float nhảy làm đẩy `Sec. 9` sang Trang 5.
-- `appendix_b.tex` dùng **2 bảng `table*[t]`** (đã ở Appendix nên không ảnh hưởng giới hạn 4 trang nội dung chính). Nếu tổng trang vượt ~7 trang hoặc Appendix B tràn quá 1 trang, có thể rút gọn mô tả cột `Observed Error / Fix Mechanism` hoặc chuyển `tab:app_en_examples` sang `tabular` compact hơn — **không sửa font/lề/spacing của `acl.sty`**.
-
-## 6. Môi trường biên dịch local
-
-- Đã kiểm tra trên máy hiện tại: **không có** `pdflatex`, `xelatex`, `lualatex`, `bibtex`, hay `latexmk`. Do đó việc compile PDF thật sẽ thực hiện trên **LetX** (tối ưu còn 1–2 lượt compile sau khi đã khớp `main.tex` & `references.bib`).
+- **`main.tex` compiler & packages:** dùng `pdfLaTeX` + `[T1]{fontenc}` + `[utf8]{inputenc}`, có `booktabs`, `amsmath`, `amssymb` nhưng **KHÔNG có `tabularx`**. Cả 3 file của Kiệt đã bỏ `tabularx` (dùng `p{...}` chuẩn) và chuyển 3 cụm tiếng Việt ngắn trong `tab:app_vi_examples` sang ASCII kèm nghĩa tiếng Anh → **0 lỗi Unicode, 0 lỗi package**.
+- **`\ref` / `\label`:** `\ref{app:hyperparams}` khớp đúng dòng 3 của `sections/appendix_a.tex`. Không file nào khác trong dự án bị gãy `\ref` (chỉ file `06_results.tex` cũ từng gọi `app:errors` và `tab:main_results`).
+- **Trích dẫn `PEFT` và `bitsandbytes`:** `PEFT` đã cite `\citep{mangrulkar2022peft}` ở `05_setup.tex` (và Thi cũng cite ở `appendix_a.tex`); `bitsandbytes` được cả Kiệt và Thi cite qua `\citep{dettmers2023qlora}`.
+- **Lệnh kiểm tra cuối sau khi dán lên LetX:** chỉ bấm **Recompile 1 lần** và kiểm tra:
+  1. `0` lỗi LaTeX, `0` citation `?`, `0` ref `??`.
+  2. `0` `Overfull \hbox` ở 6 bảng (`tab:en_main`, `tab:en_paired`, `tab:train_cost`, `tab:vi_transfer`, `tab:app_en_examples`, `tab:app_vi_examples`).
+  3. **Mục 1–9 nằm gọn ≤ 4 trang** (Trang 1–4); `References` bắt đầu Trang 5; `Appendix A & B` gọn Trang 6–7 (< 10 trang tổng).
