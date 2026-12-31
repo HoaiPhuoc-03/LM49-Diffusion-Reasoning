@@ -1,0 +1,108 @@
+% =====================================================================
+% Section 6: Results and Analysis (~0.90 pages in ACL 2-column format)
+% Author: Nguyen Nhan Kiet (24120357)
+% Verified against origin/main @ 8bf43e7:
+%   - docs/phase_2/RESULTS_AND_ANALYSIS.md
+%   - docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md
+%   - docs/phase_2/TRAIN_COST.md (locked Thi MF 4a96e39c + Phong PKL ee2c2585)
+%
+% PLACEHOLDERS TO MATCH WITH main.tex / references.bib ON LETX:
+%   Citations: \cite{shankar2026padre}
+%   Cross-refs: \ref{tab:en_main}, \ref{tab:en_paired},
+%               \ref{tab:train_cost}, \ref{tab:vi_transfer},
+%               \ref{app:prompt_parser_errors}
+% Required packages: amsmath, booktabs
+% Layout note: All 4 tables use compact single-column `table[t]`
+%   (NO \resizebox, NO table*) to prevent float spill pushing Sec. 9 to p.5.
+%   No Vietnamese UTF-8 diacritics appear in this file.
+% =====================================================================
+
+\section{Results and Analysis}
+\label{sec:results}
+
+Official evaluations lock Thi's \textbf{Adapted Diffu-GRPO} (\texttt{MF}, \texttt{4a96e39c}) and Phong's \textbf{Sampled PKL} (\texttt{ee2c2585}), achieving 0/600 CPU re-scoring mismatches, zero leftover masks, and 0/200 EN truncations. Phong's auxiliary \texttt{MF} run (\texttt{76c5878c}; 124 vs.\ 120 signal groups) is excluded from headline tables.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lccccr@{}}
+\toprule
+Model & EM & 95\% CI & Parse & Acc$|$OK & Tok \\
+\midrule
+Base & \textbf{73.50} & [66.98, 79.13] & 88.50 & \textbf{83.05} & 232.7 \\
+Diffu-GRPO & 71.00 & [64.36, 76.85] & \textbf{90.50} & 78.45 & 227.7 \\
+Sampled PKL & \textbf{73.50} & [66.98, 79.13] & 90.00 & 81.67 & 230.9 \\
+\bottomrule
+\end{tabular}
+\caption{EN-200 (\texttt{test\_200\_seed42}, $N=200$, \%; Wilson 95\% CI). Counts (\texttt{ok}/\texttt{inv}/\texttt{miss}): Base 177/19/4, MF 181/14/5, PKL 180/17/3.}
+\label{tab:en_main}
+\end{table}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccccr@{}}
+\toprule
+Pair & $+$/$-$ & $\Delta$ & $p$ & Boot CI & Drift \\
+\midrule
+PKL vs.\ Base & 13/13 & 0.00 & 1.0000 & $[-5.0, +5.0]$ & 51.5\% \\
+MF vs.\ Base & 20/25 & $-2.50$ & 0.5515 & $[-9.5, +4.0]$ & 82.0\% \\
+PKL vs.\ MF & 22/17 & $+2.50$ & 0.5224 & $[-3.5, +8.5]$ & 87.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Paired EN-200 transitions ($\Delta$ pp, McNemar $p$, bootstrap 95\% CI, $B=10{,}000$, raw drift). Parse/num splits: PKL vs.\ Base (9,4)/(7,6); MF vs.\ Base (15,5)/(14,11); PKL vs.\ MF (13,9)/(11,6). Shared ok: 134, 122, 125.}
+\label{tab:en_paired}
+\end{table}
+
+\subsection{EN-200 Performance (RQ1--RQ2)}
+No pairwise EM gap is significant ($p>0.52$; Tables~\ref{tab:en_main}--\ref{tab:en_paired}): \textbf{PKL} matches Base (73.50\%, $p=1.0000$) and \textbf{MF} drops $-2.50$~pp (71.00\%). Despite tiny weight shifts ($\max|\Delta W|\approx 1.5\text{--}1.6\times 10^{-4}$), greedy trajectories diverge on 51.5\% (PKL) and 82.0\% (MF) of items. Crucially, \textbf{69.2\%} (9/13, PKL) and \textbf{75.0\%} (15/20, MF) of RL \emph{corrections} fix strict-parser format rather than math (across \emph{all} flips: 16/26 = 61.5\% and 29/45 = 64.4\%). On Acc$|$OK, MF drops $-4.60$~pp (net $-6$ numeric), while PKL stays near Base (81.67\%, net $-2$).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Metric & MF & PKL ($K{=}8$) & Ratio \\
+\midrule
+Signal groups / 480 & 120 (25.0\%) & 133 (27.7\%) & 1.11$\times$ \\
+Updates / tries (skips) & 238/240 (2) & \textbf{266/266 (0)} & 1.12$\times$ \\
+Med.\ \texttt{grad\_norm} (clip\%) & 3.10 (97.5\%) & \textbf{0.217 (17.3\%)} & 0.07$\times$ \\
+Max PPO \texttt{clip\_frac} ($\mu{=}1$) & 1.98\% & \textbf{0.00\%} & -- \\
+Opt.\ / signal group & 4.17~s & 34.28~s & \textbf{8.22$\times$} \\
+Pure / wall-clock (h) & 9.59 / 9.72 & 11.30 / 11.60 & 1.18$\times$ \\
+Peak VRAM (GiB) & 11.08 & \textbf{10.85} & 0.98$\times$ \\
+Eval 200 (s/it; h) & 83.5; 4.64 & 87.2; 4.84 & 1.04$\times$ \\
+\bottomrule
+\end{tabular}
+\caption{T4 training dynamics and cost (RQ3). Base eval: 72.6~s/it (4.03~h). Generation is 98.6\% (MF) / 88.8\% (PKL) of pure train; PKL wall-clock: 11.05+0.55~h.}
+\label{tab:train_cost}
+\end{table}
+
+\subsection{Cost Trade-Off and Dynamics (RQ3)}
+PKL's optimization is \textbf{8.22$\times$} slower per signal group (Table~\ref{tab:train_cost}), yet generation dominates so pure train rises only \textbf{+17.8\%} (11.30 vs.\ 9.59~h). Microbatching (\texttt{mb=2}) cuts peak VRAM by 0.23~GiB (both peaks at prompt~86, 218 tok). We observe \emph{near-certainty gradient attenuation}: $\|\nabla_z\log p_\theta(y_i|y_{-i},x)\|_2\le\sqrt{2}(1-p_{y_i})$, and \textbf{89.5\%} (1{,}904/2{,}128) of PKL positions satisfy $p\ge 0.99$ ($\ell_{\mathrm{old}}=-0.135$) vs.\ \textbf{3.2\%} for MF in Phong's reference run ($\ell_{\mathrm{old}}=-3.266$). Thus MF has $\sim$14$\times$ larger median \texttt{grad\_norm} (97.5\% clipped; under Adam this mainly rebalances step weights), 2 FP16 skips ($32{,}768\to 8{,}192$), and wider $\mu{=}1$ ratios ([0.689, 1.688] vs.\ [0.938, 1.061]). With $\beta_{\text{KL}}=0$ and only 238--266 updates ($\sim$2.5\% of PADRE's 10k steps \cite{shankar2026padre}), MF drifts further without accuracy gains.
+
+\subsection{Qualitative Errors (EN-200)}
+Three starred cases capture core EN patterns (all 10 EN + 6 VI in Appendix~\ref{app:prompt_parser_errors}): \textbf{(1)~\texttt{1149}} (gold 93): Base (84) and MF (\texttt{inv}) assume May has 4 weeks; only PKL uses 31 days ($3\times 31$). \textbf{(2)~\texttt{6}} (260): Base computes 260 but breaks \texttt{<answer>} tags; both RL fix format. \textbf{(3)~\texttt{451}} (11050): MF computes $170\times 65=10050$, while PKL keeps 11050.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lccccr@{}}
+\toprule
+Model & EN-50 & VI-50 & Parse & Len.$^*$ & $\Delta_{\text{VI}-\text{EN}}$ ($p$) \\
+\midrule
+Base & 80.0 & 16.0 & 80.0 & 24.0 & $-64.0$ ($4.7\text{e-}10$) \\
+Diffu-GRPO & 70.0 & \textbf{22.0} & \textbf{90.0} & 26.0 & $-48.0$ ($8.4\text{e-}6$) \\
+Sampled PKL & 74.0 & \textbf{22.0} & 84.0 & \textbf{28.0} & $-52.0$ ($2.6\text{e-}6$) \\
+\bottomrule
+\end{tabular}
+\caption{Zero-shot \texttt{Vi-GSM8K-50} ($n=50$, \%; $\Delta$ pp, McNemar $p$). $^*$Lenient bound adds right numbers inside \texttt{invalid} tags ($+$4/2/3). vs.\ Base on VI-50: both RL $+6.0$~pp (MF $p=0.5488$, PKL $p=0.5078$, NS).}
+\label{tab:vi_transfer}
+\end{table}
+
+\subsection{Zero-Shot Transfer (\texttt{Vi-GSM8K-50})}
+Zero-shot VI eval (169.3~min, 0/150 mismatches, 0 leftover masks) drops $-48$ to $-64$~pp ($p<10^{-5}$; Table~\ref{tab:vi_transfer}). Diacritics inflate prompt length \textbf{1.63$\times$} ($139.9\to 227.6$ tok), so \textbf{31--35/50} runs hit \texttt{end\_index}$\ge$254, and parallel block-32 unmasking misassembles Vietnamese syllables (31--34/50 parse-OK math errors; 19/50 all-EN-correct items fail for all three in VI). Lenient bounds reach only 24--28\%, confirming real reasoning loss. Yet both English-trained RL adapters gain \textbf{$+6.0$~pp} over Base (NS): MF halves parse errors ($10\to 5$, 5/7 wins are format), while PKL balances 2 parse + 4 math fixes (54.0\% vs.\ 88.0\% drift). On 3/50 English code-switched items (\texttt{318, 1093, 1104}), Base and PKL score 2/3 (66.7\%) vs.\ 12.8--19.1\% in Vietnamese.

@@ -1,0 +1,104 @@
+% =====================================================================
+% Appendix B: Prompt, Strict Parser Rules, and EN + VI Error Examples
+% Target budget: ~1.0 page in ACL 2-column format
+% Author: Nguyen Nhan Kiet (24120357)
+% Verified against origin/main @ 8bf43e7:
+%   - src/lm49/datasets/gsm8k.py (GSM_SYSTEM_PROMPT, build_prompt)
+%   - src/lm49/evaluation/math_answers.py (parse_prediction, score_answer)
+%   - docs/phase_2/RESULTS_AND_ANALYSIS.md (Sec. 5.1, 10 EN cases)
+%   - docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md (Sec. 5, 6 VI cases)
+%
+% COMPILER / VIETNAMESE DIACRITICS WARNING:
+%   Lines marked with `% [VI-DIACRITICS CHECK]` in Table tab:app_vi_examples
+%   contain literal Vietnamese UTF-8 characters. Default ACL pdfLaTeX
+%   ([T1]{fontenc}) will FAIL on these characters unless you either:
+%     (a) compile with XeLaTeX/LuaLaTeX + a Unicode font, OR
+%     (b) load \usepackage[T5,T1]{fontenc} (vntex) and wrap Vietnamese text, OR
+%     (c) replace with ASCII transliteration + English gloss if locked to T1.
+%   See report/KIET_LETX_SYNC_NOTES.md before compiling on LetX.
+%
+% Required packages: booktabs, tabularx, amsmath
+% Layout note: NO \resizebox; uses compact \scriptsize + tabularx/p{}.
+% =====================================================================
+
+\section{Prompt, Parser Rules, and Qualitative Error Examples}
+\label{app:prompt_parser_errors}
+
+\subsection{Shared Prompt Template}
+All English and zero-shot Vietnamese runs use the exact system prompt and chat template implemented in \texttt{src/lm49/datasets/gsm8k.py} (\texttt{build\_prompt}), appending \texttt{<reasoning>} right after the generation prompt:
+
+\begin{quote}\footnotesize\ttfamily\raggedright
+You are a math expert. You will be given a question to solve. Solve it step by step. Wrap the final answer in \textbackslash boxed\{\}.\\
+Respond in the following format:\\
+<reasoning>\\
+Your reasoning here\\
+</reasoning>\\
+<answer>\\
+\textbackslash boxed\{...\}\\
+</answer>
+\end{quote}
+
+\noindent The user message concatenates this system prompt, two newlines, and the stripped question string. Input questions containing literal \texttt{<answer>} or \texttt{</answer>} tags are rejected.
+
+\subsection{Strict Answer Extraction and Scoring}
+Both RL training rewards and test evaluation invoke the frozen exact-numeric scorer in \texttt{src/lm49/evaluation/math\_answers.py}:
+\begin{enumerate}\footnotesize\itemsep1pt
+\item \textbf{Segmentation:} Truncate at the first stop token (\texttt{<|eot\_id|>} or \texttt{<|endoftext|>}), then keep only text after the last \texttt{</reasoning>}. Empty text yields \texttt{missing}.
+\item \textbf{Extraction priority:} (a) \texttt{<answer>} tags (closed or unclosed), including marked candidates between consecutive tags; (b) explicit line/prose labels (\texttt{\#\#\#\#}, ``final answer is'', ``answer:'') or \texttt{\textbackslash boxed\{...\}} spans (unmatched \texttt{\textbackslash boxed\{} produces an empty invalid candidate); (c) last line only if strictly numeric; otherwise \texttt{missing}.
+\item \textbf{Normalization \& validation:} Strip backticks, trailing \texttt{.} or \texttt{!}, Unicode minus (\texttt{$-$}), wrapping delimiters (\texttt{\$...\$}, \texttt{\textbackslash(...\textbackslash)}, \texttt{\textbackslash[...\textbackslash]}, \texttt{**...**}), and a leading bare \texttt{\$}. Accept only whole scalars (optional commas), slash fractions, or \texttt{\textbackslash frac/\textbackslash dfrac/\textbackslash tfrac}. Trailing units (e.g., ``hours''), escaped \texttt{\textbackslash\$} or \texttt{\textbackslash\%}, nested braces, or prose yield \texttt{invalid}. Multiple distinct values yield \texttt{conflict}.
+\item \textbf{Reward:} Binary \texttt{1} iff status is \texttt{ok} and the exact \texttt{Fraction} value equals the GSM8K gold reference; else \texttt{0}.
+\end{enumerate}
+
+\subsection{English Paired Error Examples (EN-200)}
+Table~\ref{tab:app_en_examples} lists all 10 curated English test transitions from \texttt{test\_200\_seed42.jsonl} ($\star$ marks the three cases discussed in the main text).
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabularx}{\textwidth}{@{}p{1.85cm}cccp{2.25cm}X@{}}
+\toprule
+ID (Gold) & Base & MF & PKL & Transition & Observed Error / Fix Mechanism \\
+\midrule
+\texttt{1149} (93)$\star$ & 84 & inv & \textbf{93} & PKL only fixed & Calendar knowledge: Base \& MF assume May has 4 weeks ($21\times 4=84$; MF also breaks format); PKL uses 31 days ($3\times 31=93$). \\
+\texttt{247} (32) & 29 & \textbf{32} & \textbf{32} & Both RL fixed & Dropped term: Base sums $12+43=55$ and $15+4=19$ but forgets $+19$ ($77/3\to 29$); both RL sum all 5 items ($96/3=32$). \\
+\texttt{6} (260)$\star$ & inv & \textbf{260} & \textbf{260} & Both RL fmt fix & Strict parser: Base derives 260 but writes \texttt{<answer> \textbackslash[ \textbackslash boxed\{260\} </answer>}; both RL emit clean tags. \\
+\texttt{1300} (120) & inv & inv & \textbf{120} & PKL only fmt fix & Escaped currency: all three derive 120, but Base \& MF write \texttt{\textbackslash boxed\{\textbackslash\$120\}} outside \texttt{<answer>}; PKL emits \texttt{\textbackslash boxed\{120\}}. \\
+\texttt{451} (11050)$\star$ & \textbf{11050} & 10050 & \textbf{11050} & MF regressed & Multiplication slip: MF writes $170\times 65 = 10050$; Base and PKL preserve 11050. \\
+\texttt{1285} (1218) & \textbf{1218} & 118 & \textbf{1218} & MF regressed & Misread + digit drop: MF reads 1{,}360 as 1{,}300 ($1300-142=1158$), then drops digits to \texttt{\textbackslash boxed\{118\}} (token artifact ``sheou''). \\
+\texttt{505} (1600) & \textbf{1600} & \textbf{1600} & 800 & PKL regressed & Optimization error: Base \& MF pick four $2\times 8$ boards (1600); PKL mixes options to 800 (artifact ``80icle sticks''). \\
+\texttt{1310} (64) & \textbf{64} & 128 & 32 & Both RL regressed & Rate inversion: MF treats total time as pace ($32\times 4=128$); PKL inverts ``twice as fast'' into half speed (32). \\
+\texttt{209} (145) & 1450 & 1450 & 1450 & All wrong & Unit error (10$\times$): all compute \$34{,}800 for 20 dozen cups but write ``a dozen 24 cups'' and divide by 24 instead of 240. \\
+\texttt{13} (18) & 30 & 36 & miss & All wrong & Multi-step algebra: Base (30) \& MF (36) mis-solve $(2x/3)-2$; PKL stops early without emitting a final answer. \\
+\bottomrule
+\end{tabularx}
+\caption{All 10 curated English paired examples from \texttt{test\_200\_seed42.jsonl} (all IDs prefixed \texttt{main/test/}). Bold indicates exact match; \texttt{inv} = \texttt{invalid}, \texttt{miss} = \texttt{missing}.}
+\label{tab:app_en_examples}
+\end{table*}
+
+\subsection{Bilingual Cross-Lingual Error Examples (Vi-GSM8K-50)}
+Table~\ref{tab:app_vi_examples} lists 6 curated bilingual examples comparing English and zero-shot Vietnamese outputs on the exact same \texttt{main/test/*} items.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabularx}{\textwidth}{@{}p{1.65cm}p{2.0cm}X p{3.6cm}@{}}
+\toprule
+ID (Gold) & EN Outcome & Vietnamese Output Summary (Base / MF / PKL) & Mechanism \\
+\midrule
+% [VI-DIACRITICS CHECK] literal Vietnamese snippets: "giờ.", "ột nửa"
+\texttt{228} (1) & Base \checkmark; RL \texttt{inv} & Base: \texttt{inv} (\texttt{\textbackslash boxed\{1\} giờ.}, split ``ột nửa'') $\cdot$ MF: \textbf{1} $\cdot$ PKL: \textbf{1.0} & Format transfer: both RL adapters drop trailing unit from \texttt{<answer>}. \\
+% [VI-DIACRITICS CHECK] literal Vietnamese snippet: "viên bi bi bi bi"
+\texttt{262} (270) & All 3 \checkmark & Base: \texttt{inv} (\texttt{\textbackslash boxed\{270 viên bi bi bi bi\}}) $\cdot$ MF: \textbf{270} $\cdot$ PKL: \textbf{270} & Diffusion repetition suppressed inside answer tags by RL reward. \\
+\texttt{114} (6) & All 3 \checkmark & Base: 300 (stops after $1800/6$) $\cdot$ MF: \textbf{6} $\cdot$ PKL: \textbf{6} & Multi-step completion: both RL adapters finish $300/50=6$. \\
+% [VI-DIACRITICS CHECK] literal Vietnamese snippets: "tuần/tháng", "Tììm", "tổng sốống"
+\texttt{120} (240) & All 3 \checkmark & Base \& PKL: 60 (omit $\times 4$ tuần/tháng; ``Tììm'', ``tổng sốống'') $\cdot$ MF: 1200 & Cross-lingual reasoning collapse: perfect on EN, all wrong on VI. \\
+% [VI-DIACRITICS CHECK] literal Vietnamese snippet: "Con ch{3}" (ASCII safe except context)
+\texttt{1205} (4) & All 3 \checkmark & Base \& PKL: \texttt{inv} (copies prompt, emits \texttt{Con ch\{3\}}) $\cdot$ MF: \textbf{4} ($8+x=12$) & Corrupted diffusion token in Base/PKL; recovered by MF. \\
+\texttt{318} (123) & Base/MF \checkmark; PKL $\times$ & All 3 code-switch to EN (\textit{``Let M represent\ldots''}): Base \& PKL: \textbf{123}; MF derives 123 but cuts \texttt{\textbackslash boxed\{123>} at tok.~254 & Code-switching reduces subword noise, yet 256-tok.\ cap still clips output. \\
+\bottomrule
+\end{tabularx}
+\caption{Six curated bilingual examples from \texttt{Vi-GSM8K-50} (IDs prefixed \texttt{main/test/}). Bold indicates exact match. \textbf{Note:} check Vietnamese UTF-8 handling in \texttt{main.tex} before compiling on LetX (see source comments).}
+\label{tab:app_vi_examples}
+\end{table*}
