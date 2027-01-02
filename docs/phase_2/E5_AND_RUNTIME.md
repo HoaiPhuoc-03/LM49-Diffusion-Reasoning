@@ -17,8 +17,8 @@ Quy ước nhãn: **[Đo]** là số đọc thẳng từ file kết quả. **[Su
 
 | Lượt | Run ID | Code chạy | Kết quả |
 |---|---|---|---|
-| Runtime check | `20261220T070912Z` | `thi/feature/llada-runtime` @ `e2c9952`, [`notebooks/phase2_kaggle.ipynb`](../../notebooks/phase2_kaggle.ipynb) chế độ `runtime_check` | **Đạt 5/5 bước** |
-| E5 | `20261220T112248Z` | `phuoc/feature/e5-integration` @ `b503913`, [`notebooks/phase2_e5_kaggle.ipynb`](../../notebooks/phase2_e5_kaggle.ipynb) @ `a1e71dd` | **Cả hai estimator đạt mục 5** (chấm lại theo đúng mục 5, xem 4.3) |
+| Runtime check | `20261220T070912Z` | `thi/feature/llada-runtime` @ `e2c9952`, [`notebooks/verification/verify_runtime_t4.ipynb`](../../notebooks/verification/verify_runtime_t4.ipynb) chế độ `runtime_check` | **Đạt 5/5 bước** |
+| E5 | `20261220T112248Z` | `phuoc/feature/e5-integration` @ `b503913`, [`notebooks/verification/verify_e5_and_resume.ipynb`](../../notebooks/verification/verify_e5_and_resume.ipynb) @ `a1e71dd` | **Cả hai estimator đạt mục 5** (chấm lại theo đúng mục 5, xem 4.3) |
 | Resume | `20261220T125358Z` | `b503913`, notebook @ `45c255c`, chế độ `resume_only` | **Đạt.** Adapter và trạng thái Adam được khôi phục. GradScaler và lịch lr chưa kiểm được (mục 5) |
 
 **Kết luận:**
@@ -297,7 +297,7 @@ $env:PYTHONPATH = "src"
 
 **Notebook trên Kaggle** (GPU T4 × 2, bật Internet):
 
-1. Import [`notebooks/phase2_e5_kaggle.ipynb`](../../notebooks/phase2_e5_kaggle.ipynb).
+1. Import [`notebooks/verification/verify_e5_and_resume.ipynb`](../../notebooks/verification/verify_e5_and_resume.ipynb).
 2. Trong ô `CONFIG`, đặt:
    - `mode`: `"full"` chạy E5 hai nhánh song song rồi phép thử resume; `"resume_only"` chỉ chạy phép thử resume.
    - `kaggle_gpu_quota`: quota đã dùng trong tuần.
@@ -306,4 +306,4 @@ $env:PYTHONPATH = "src"
 
 Notebook tự tải và kiểm SHA-256 của GSM8K, chạy `scripts/train.py --config configs/e5.yaml --estimator {sampled_pkl|mean_field}`, chấm theo mục 4.1 và đóng gói kết quả.
 
-**Runtime check:** [`notebooks/phase2_kaggle.ipynb`](../../notebooks/phase2_kaggle.ipynb), đặt `mode = "runtime_check"`.
+**Runtime check:** [`notebooks/verification/verify_runtime_t4.ipynb`](../../notebooks/verification/verify_runtime_t4.ipynb), đặt `mode = "runtime_check"`.

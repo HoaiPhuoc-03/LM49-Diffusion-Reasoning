@@ -33,7 +33,7 @@ LM49/
     ├── src/lm49/models/     llada.py, generation.py
     ├── src/lm49/utils/      gpu_metrics.py
     ├── configs/             model.yaml
-    ├── notebooks/           phase2_kaggle.ipynb
+    ├── notebooks/           verification/verify_runtime_t4.ipynb
     ├── requirements-gpu.txt
     ├── tests/               test_thi_*.py
     └── docs/phase_2/        E5_AND_RUNTIME.md

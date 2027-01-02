@@ -334,4 +334,4 @@ python -m pytest tests -v
 python scripts/train_sampled_pkl.py --backend tiny_lora --num-prompts 8 --seed 42 --run-id pkl_cpu_pilot_20261220 --verify-reload
 ```
 
-Production 480-prompt Kaggle T4 training (`20261221_train_sampled_pkl_k8_n480_s42` & `20261221_train_mean_field_n480_s42`) used `notebooks/phase2_train_sampled_pkl_kaggle.ipynb` (`scripts/train.py --config configs/train.yaml` at `origin/main` @ `a02d0d77`). See [KAGGLE_SAMPLED_PKL_RUNBOOK.md](./KAGGLE_SAMPLED_PKL_RUNBOOK.md) for the exact execution and handoff steps.
+Production 480-prompt Kaggle T4 training (`20261221_train_sampled_pkl_k8_n480_s42` & `20261221_train_mean_field_n480_s42`) used `notebooks/train_sampled_pkl.ipynb` (`scripts/train.py --config configs/train.yaml` at `origin/main` @ `a02d0d77`). See [KAGGLE_SAMPLED_PKL_RUNBOOK.md](./KAGGLE_SAMPLED_PKL_RUNBOOK.md) for the exact execution and handoff steps.

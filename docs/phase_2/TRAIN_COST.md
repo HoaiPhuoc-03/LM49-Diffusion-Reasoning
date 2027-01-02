@@ -26,7 +26,7 @@ Quy ước nhãn: **[Đo]** là số đọc thẳng từ file kết quả. **[Su
 |---|---|
 | Run ID | `20261221_train_mean_field_n480_s42` |
 | Code train | `main` @ `a02d0d774453095bb6d3fff26e21554bd5ea5ec5` (`scripts/train.py`, `configs/train.yaml`) |
-| Notebook | [`notebooks/phase2_train_kaggle.ipynb`](../../notebooks/phase2_train_kaggle.ipynb), nhánh `thi/feature/llada-runtime` @ `3781be1` |
+| Notebook | [`notebooks/train_mean_field.ipynb`](../../notebooks/train_mean_field.ipynb), nhánh `thi/feature/llada-runtime` @ `3781be1` |
 | Dữ liệu train | `train.jsonl` SHA-256 `8c14a7cafa413a23f4abec8f29d2be0225218792b7b32c1a00502b20e9384496`; 480 prompt, `shuffle_seed` 42 |
 | Thứ tự prompt | `prompt_order_sha256` `b18bf270c89ac584621afcd73b27bb3b7ca276999a56a64dd11d9e7e277a90b6` |
 | Config hiệu lực | SHA-256 `376c41b9680f04434b4b438f7f50959e816804b8dccc6dfc69b51d86a321e4b8`; `configs/model.yaml` SHA-256 `99be1e6b72fb77ac6d8ae994c6ffe6701dcbe201c36da9f786b646e488e7328a` |
@@ -269,7 +269,7 @@ Train chỉ dịch mỗi phần tử A tối đa khoảng 266 × 7,8e-6 ≈ 2e-3
 
 Chạy trên Kaggle, chọn GPU T4 × 2, bật Internet.
 
-1. Import [`notebooks/phase2_train_kaggle.ipynb`](../../notebooks/phase2_train_kaggle.ipynb) @ `3781be1`.
+1. Import [`notebooks/train_mean_field.ipynb`](../../notebooks/train_mean_field.ipynb) @ `3781be1`.
 2. **Phiên pilot.** Trong ô `CONFIG` đặt:
    - `estimators`: `["mean_field"]`;
    - `stop_after_prompts`: `20`;

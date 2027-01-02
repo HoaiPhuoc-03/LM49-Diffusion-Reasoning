@@ -2,7 +2,7 @@
 
 - **Thành viên thực hiện:** Nguyễn Hoài Phước (`24122022`), Phan Thế Phong (`24122009`), Nguyễn Nhân Kiệt (`24120357`), Quảng Đại Bảo Thi (`24122053`)
 - **Mã nguồn khóa:** `main @ 6bc51fa3b4128e85355fea4eb0ca43c70bd98938` (không thay đổi `src/lm49/`, `scripts/generate_evaluation.py` hay `configs/model.yaml`)
-- **Notebook thực nghiệm:** [`notebooks/phase2_eval_vi_gsm8k_kaggle.ipynb`](../../notebooks/phase2_eval_vi_gsm8k_kaggle.ipynb) · **Script kiểm toán CPU:** [`scripts/analyze_vi_transfer.py`](../../scripts/analyze_vi_transfer.py)
+- **Notebook thực nghiệm:** [`notebooks/eval_vi_gsm8k50.ipynb`](../../notebooks/eval_vi_gsm8k50.ipynb) · **Script kiểm toán CPU:** [`scripts/analyze_vi_transfer.py`](../../scripts/analyze_vi_transfer.py)
 - **Tập dữ liệu khóa:** [`data/splits/vi_test_50_seed42.jsonl`](../../data/splits/vi_test_50_seed42.jsonl) · [`data/splits/vi_test_50_manifest.json`](../../data/splits/vi_test_50_manifest.json) · [Drive `datasets/vi-gsm8k-50/`](https://drive.google.com/drive/folders/1yfCJiqdmXnWh--YSx4Xbh8RWqG5Tf41B)
 - **Kết quả đánh giá trên Drive:** [Drive `large_outputs/task_c_vi_results/`](https://drive.google.com/drive/folders/1SfJKKtYZcULIGL_tUfi0-0MEQD6iZXuc)
 

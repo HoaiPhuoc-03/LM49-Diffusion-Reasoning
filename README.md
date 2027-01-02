@@ -111,7 +111,7 @@ CUDA_VISIBLE_DEVICES=1 PYTHONPATH=src python scripts/train.py \
   --train-jsonl <DATA_DIR>/train.jsonl --seed 42 \
   --run-id 20261221_train_mean_field_n480_s42 --output-dir <OUT_DIR>
 ```
-Notebook Kaggle tương ứng: [notebooks/phase2_train_sampled_pkl_kaggle.ipynb](notebooks/phase2_train_sampled_pkl_kaggle.ipynb) và [notebooks/phase2_train_kaggle.ipynb](notebooks/phase2_train_kaggle.ipynb).
+Notebook Kaggle tương ứng: [notebooks/train_sampled_pkl.ipynb](notebooks/train_sampled_pkl.ipynb) và [notebooks/train_mean_field.ipynb](notebooks/train_mean_field.ipynb).
 
 ### 5.4. Đánh giá 3 checkpoint trên tập test 200 câu
 ```bash
@@ -123,7 +123,7 @@ CUDA_VISIBLE_DEVICES=0 PYTHONPATH=src python scripts/generate_evaluation.py \
   --data <DATA_DIR>/test_200_seed42.jsonl --seed 42 --device 0 \
   --adapter <ADAPTER_DIR> --output <EVAL_DIR>/<model>.jsonl
 ```
-Notebook Kaggle tương ứng: [notebooks/phase2_eval_task_c_kaggle.ipynb](notebooks/phase2_eval_task_c_kaggle.ipynb).
+Notebook Kaggle tương ứng: [notebooks/eval_gsm8k_en200.ipynb](notebooks/eval_gsm8k_en200.ipynb).
 
 ### 5.5. Chấm lại & phân tích thống kê độc lập trên CPU
 ```bash
@@ -137,7 +137,7 @@ PYTHONPATH=src python scripts/analyze_task_c.py \
 ```
 
 ### 5.6. Đánh giá mở rộng đa ngôn ngữ Zero-Shot (`Vi-GSM8K-50`)
-Notebook Kaggle tự chứa (`GPU T4 x2`): [notebooks/phase2_eval_vi_gsm8k_kaggle.ipynb](notebooks/phase2_eval_vi_gsm8k_kaggle.ipynb). Kiểm toán và phân tích thống kê song ngữ trên CPU:
+Notebook Kaggle tự chứa (`GPU T4 x2`): [notebooks/eval_vi_gsm8k50.ipynb](notebooks/eval_vi_gsm8k50.ipynb). Kiểm toán và phân tích thống kê song ngữ trên CPU:
 ```bash
 PYTHONPATH=src python scripts/analyze_vi_transfer.py \
   --vi-ids data/splits/vi_test_50_seed42.jsonl \
