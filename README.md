@@ -150,14 +150,11 @@ PYTHONPATH=src python scripts/analyze_vi_transfer.py \
 
 ## 6. Dữ liệu, Checkpoint & Kho lưu trữ
 
-- **Kho lưu trữ hiện vật trên Google Drive**: [Thư mục LM49 trên Google Drive](https://drive.google.com/drive/folders/1Mie9v9vdk3z3Mu7DCRKvY-sH98L1bo3i) gồm:
-  - `datasets/gsm8k-main-prepared/`: tập train/dev/test và tập kiểm thử cố định `test_200_seed42.jsonl` (SHA-256: `0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff`).
-  - `datasets/gsm8k-raw/`: tập nguồn `gsm8k-main-train.jsonl` và `gsm8k-main-test.jsonl`.
-  - [`datasets/vi-gsm8k-50/`](https://drive.google.com/drive/folders/1yfCJiqdmXnWh--YSx4Xbh8RWqG5Tf41B): tập kiểm thử song ngữ tiếng Việt `vi_test_50_seed42.jsonl` (SHA-256: `714d632402683bfff8b020bf922e2f13ac3bf386dc325d42e438f4399ebc764d`) và `vi_test_50_manifest.json`.
-  - `checkpoints/`: hai adapter LoRA chính thức — `Adapted Diffu-GRPO` (`4a96e39c...91cdf`) và `Sampled PKL` (`ee2c2585...bae93`).
-  - `large_outputs/`: nhật ký huấn luyện, toàn bộ dự đoán 200 câu test tiếng Anh (`task_c_results/`) và 50 câu test tiếng Việt ([`task_c_vi_results/`](https://drive.google.com/drive/folders/1SfJKKtYZcULIGL_tUfi0-0MEQD6iZXuc)).
-  - `final_submission/`: gói nén mã nguồn, dữ liệu và notebook nộp cuối kỳ.
-- **Hướng dẫn notebook thực nghiệm**: Xem [notebooks/README.md](notebooks/README.md).
+- **Gói nộp cuối kỳ trên Google Drive** *(link công khai sẽ gắn chính thức khi đóng gói nộp cuối kỳ và ghi tại Mục 9 báo cáo PDF)* gồm:
+  - Dữ liệu đã chuẩn bị: `gsm8k-main-prepared/` (chứa `test_200_seed42.jsonl`, SHA-256: `0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff`), `gsm8k-raw/`, và `vi-gsm8k-50/` (`vi_test_50_seed42.jsonl`, SHA-256: `714d632402683bfff8b020bf922e2f13ac3bf386dc325d42e438f4399ebc764d`).
+  - Mã nguồn sạch và toàn bộ notebook thực nghiệm (`notebooks/`).
+  - Hai adapter LoRA chính thức đã khóa SHA-256 — `Adapted Diffu-GRPO` (`4a96e39c...91cdf`) và `Sampled PKL` (`ee2c2585...bae93`) — cùng kết quả đánh giá (`task_c_results/`, `task_c_vi_results/`).
+- **Tài liệu thành phần trong kho mã nguồn**: [data/README.md](data/README.md), [configs/README.md](configs/README.md), [notebooks/README.md](notebooks/README.md), [poc/README.md](poc/README.md), và [report/README.md](report/README.md).
 
 ## 7. Tài liệu tham khảo & Nguồn kế thừa
 
