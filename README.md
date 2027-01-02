@@ -31,14 +31,14 @@ Cả hai nhánh RL được huấn luyện trên cùng `480` prompt (`G = 2`, `�
 | **`Adapted Diffu-GRPO`** (`mean_field`) | 142 / 200 | **71,00** | `[64,36; 76,85]` | **90,50** | 78,45 | `-2,50 pp` (`0,5515`) | **9,59 h** | **4,17 s** | 11,08 GiB | 4,64 h |
 | **`Sampled PKL`** (`K=8, mb=2`) | 147 / 200 | **73,50** | `[66,98; 79,13]` | 90,00 | 81,67 | `0,00 pp` (`1,0000`) | **11,30 h** | **34,28 s** | **10,85 GiB** | 4,84 h |
 
-**Ba phát hiện chính** *(chi tiết tại [docs/phase_2/RESULTS_AND_ANALYSIS.md](docs/phase_2/RESULTS_AND_ANALYSIS.md))*:
+**Ba phát hiện chính:**
 - **Ổn định tối ưu vs. trượt chính sách:** Ở ngân sách `480` prompt (~250 bước cập nhật, chưa có chênh lệch ý nghĩa thống kê, `Sampled PKL` vs. `Adapted Diffu-GRPO` = `+2,50 pp`, $p = 0{,}5224$), `Sampled PKL` giữ nguyên độ chính xác của `Base` với `0` bước tràn FP16 và `0%` PPO clipping (`51,5%` câu đổi văn bản gốc), trong khi `Adapted Diffu-GRPO` có trung vị norm gradient lớn hơn ~14× (`3,10` vs. `0,217`), làm đổi `82,0%` văn bản gốc và kéo `Acc | Parse OK` giảm `-4,60 pp` (`83,05% → 78,45%`).
 - **Suy giảm gradient do xác suất gần tuyệt đối (*Near-Certainty Attenuation*) & hiệu ứng định dạng:** Trong `Sampled PKL`, `89,5%` vị trí che đơn có $p \ge 0{,}99$ (nhờ ngữ cảnh hai chiều sạch). Đồng thời, **69%–75%** ca sửa đúng ở cả hai nhánh RL (`9/13` ở PKL, `15/20` ở mean-field) đến từ việc sửa lỗi định dạng parser chặt (`parse_rate` tăng từ `88,5%` lên `90,0%–90,5%`) hơn là cải thiện lập luận số học.
 - **Đánh đổi chi phí tính toán:** Pha tối ưu của `Sampled PKL` (`K = 8`) tốn thời gian gấp **8,22×** mỗi nhóm tín hiệu (`34,28 s` vs. `4,17 s`), nhưng vì pha sinh rollout chiếm `88,8%–98,6%` thời gian chạy nên tổng thời gian train thuần chỉ tăng **+17,8%** (`11,30 h` vs. `9,59 h`), còn VRAM đỉnh **thấp hơn** (`10,85` vs. `11,08 GiB`) nhờ chunked microbatch backward.
 
 ### 2.1. Mở rộng đánh giá đa ngôn ngữ Zero-Shot (`EN → VI` trên `Vi-GSM8K-50`, $N = 50$)
 
-Nhóm đánh giá zero-shot đúng 3 checkpoint chính thức trên tập song ngữ đã kiểm duyệt thủ công [`data/splits/vi_test_50_seed42.jsonl`](data/splits/vi_test_50_seed42.jsonl) (50 câu ghép cặp 1–1 từ `hllj/vi_gsm8k` với `test_200_seed42.jsonl`, giữ nguyên pipeline suy luận và parser chặt; xem phân tích đầy đủ tại [docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md](docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md)):
+Nhóm đánh giá zero-shot đúng 3 checkpoint chính thức trên tập song ngữ đã kiểm duyệt thủ công [`data/splits/vi_test_50_seed42.jsonl`](data/splits/vi_test_50_seed42.jsonl) (50 câu ghép cặp 1–1 từ `hllj/vi_gsm8k` với `test_200_seed42.jsonl`, giữ nguyên pipeline suy luận và parser chặt):
 
 | Mô hình | `EN-50` Acc (%) | `VI-50` Acc (%) | `VI-50` Parse Rate (%) | $\Delta_{\text{VI}-\text{EN}}$ (McNemar $p$) | $\Delta_{\text{VI}}$ vs. Base (McNemar $p$) |
 |---|---:|---:|---:|---|---|
@@ -50,16 +50,14 @@ Nhóm đánh giá zero-shot đúng 3 checkpoint chính thức trên tập song n
 
 ## 3. Cấu trúc kho mã nguồn
 
-Xem chi tiết đầy đủ tại [docs/REPOSITORY_STRUCTURE.md](docs/REPOSITORY_STRUCTURE.md).
-
 ```text
 LM49-Diffusion-Reasoning/
 ├── configs/        # Cấu hình YAML dùng chung (train, model, data, eval)
+├── data/           # Tài liệu dữ liệu và tập chia gọn `splits/vi_test_50_seed42.jsonl` + manifest
 ├── src/lm49/       # Mã nguồn cốt lõi (datasets, models, methods, training, evaluation, utils)
 ├── scripts/        # CLI chuẩn bị dữ liệu, huấn luyện, đánh giá và phân tích thống kê CPU
-├── notebooks/      # Các notebook Kaggle T4 chạy thực nghiệm chính thức
+├── notebooks/      # Các notebook Kaggle T4 (`train_*`, `eval_*`, `verification/` & `README.md`)
 ├── tests/          # Bộ kiểm thử đơn vị & tích hợp trên CPU
-├── docs/           # Báo cáo nghiên cứu, thiết kế, giao thức, chi phí và phân tích kết quả
 ├── poc/            # Kiểm chứng PoC và đối chiếu bộ chấm toán học
 └── report/         # Báo cáo cuối kỳ định dạng ACL Short Paper (tiếng Anh, PDF)
 ```
@@ -150,21 +148,16 @@ PYTHONPATH=src python scripts/analyze_vi_transfer.py \
   --output-json <VI_EVAL_DIR>/vi_transfer_audit.json
 ```
 
-## 6. Dữ liệu, Checkpoint & Tài liệu chính
+## 6. Dữ liệu, Checkpoint & Kho lưu trữ
 
 - **Kho lưu trữ hiện vật trên Google Drive**: [Thư mục LM49 trên Google Drive](https://drive.google.com/drive/folders/1Mie9v9vdk3z3Mu7DCRKvY-sH98L1bo3i) gồm:
   - `datasets/gsm8k-main-prepared/`: tập train/dev/test và tập kiểm thử cố định `test_200_seed42.jsonl` (SHA-256: `0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff`).
+  - `datasets/gsm8k-raw/`: tập nguồn `gsm8k-main-train.jsonl` và `gsm8k-main-test.jsonl`.
   - [`datasets/vi-gsm8k-50/`](https://drive.google.com/drive/folders/1yfCJiqdmXnWh--YSx4Xbh8RWqG5Tf41B): tập kiểm thử song ngữ tiếng Việt `vi_test_50_seed42.jsonl` (SHA-256: `714d632402683bfff8b020bf922e2f13ac3bf386dc325d42e438f4399ebc764d`) và `vi_test_50_manifest.json`.
   - `checkpoints/`: hai adapter LoRA chính thức — `Adapted Diffu-GRPO` (`4a96e39c...91cdf`) và `Sampled PKL` (`ee2c2585...bae93`).
   - `large_outputs/`: nhật ký huấn luyện, toàn bộ dự đoán 200 câu test tiếng Anh (`task_c_results/`) và 50 câu test tiếng Việt ([`task_c_vi_results/`](https://drive.google.com/drive/folders/1SfJKKtYZcULIGL_tUfi0-0MEQD6iZXuc)).
   - `final_submission/`: gói nén mã nguồn, dữ liệu và notebook nộp cuối kỳ.
-- **Tài liệu kỹ thuật chính**:
-  - Thiết kế hệ thống: [docs/phase_1/06_MASTER_DESIGN.md](docs/phase_1/06_MASTER_DESIGN.md)
-  - Giao thức thực nghiệm khóa: [docs/phase_2/EXPERIMENT_PROTOCOL.md](docs/phase_2/EXPERIMENT_PROTOCOL.md)
-  - Kiểm chứng phương pháp & estimator: [docs/phase_2/METHOD_CHECKS.md](docs/phase_2/METHOD_CHECKS.md)
-  - Chi phí huấn luyện & động học GPU: [docs/phase_2/TRAIN_COST.md](docs/phase_2/TRAIN_COST.md)
-  - Kết quả thực nghiệm & phân tích lỗi (EN-200): [docs/phase_2/RESULTS_AND_ANALYSIS.md](docs/phase_2/RESULTS_AND_ANALYSIS.md)
-  - Mở rộng đánh giá đa ngôn ngữ Zero-Shot (Vi-GSM8K-50): [docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md](docs/phase_2/VI_CROSS_LINGUAL_ANALYSIS.md)
+- **Hướng dẫn notebook thực nghiệm**: Xem [notebooks/README.md](notebooks/README.md).
 
 ## 7. Tài liệu tham khảo & Nguồn kế thừa
 

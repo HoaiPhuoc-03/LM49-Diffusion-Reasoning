@@ -1,6 +1,6 @@
 # PoC GĐ1 – LM49
 
-Chạy các lệnh dưới đây từ thư mục gốc repo. Xem [Master Design](../docs/phase_1/06_MASTER_DESIGN.md) để biết cách dùng kết quả trong GĐ2. Các tệp sinh ra trong `poc/results/` được giữ ở local.
+Chạy các lệnh dưới đây từ thư mục gốc repo. Các tệp sinh ra trong `poc/results/` được giữ ở local.
 
 ## Phong – Kiểm tra PADRE trên CPU
 
@@ -11,9 +11,7 @@ python3 poc/scripts/padre_poc.py
 python3 -m pytest -q poc/scripts/test_padre_poc.py
 ```
 
-## Thi – Khảo sát tokenizer, LLaDA-8B và diffu-GRPO
-
-[Báo cáo khả thi](../docs/phase_1/05_FEASIBILITY_REPORT.md) · [Khảo sát kỹ thuật](../docs/phase_1/03_TECHNICAL_SURVEY.md)
+## Khảo sát tokenizer, LLaDA-8B và diffu-GRPO
 
 | PoC | Chạy ở | File | Lệnh / cách chạy | Bằng chứng (commit) |
 |---|---|---|---|---|
