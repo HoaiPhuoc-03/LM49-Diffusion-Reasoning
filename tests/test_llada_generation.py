@@ -170,7 +170,8 @@ class TestGumbelNoise(unittest.TestCase):
         picks = set()
         for _ in range(400):
             logits = self.logits.to(torch.float16)
-            noise = torch.rand_like(logits, dtype=torch.float16)
+            # Keep noise strictly below 1.0 in fp16 so -log(noise) > 0; both top exp() values still overflow to inf.
+            noise = torch.rand_like(logits, dtype=torch.float32).clamp(1e-4, 0.999).to(torch.float16)
             picks.add(int(torch.argmax(logits.exp() / (-torch.log(noise)) ** 0.9, dim=-1)))
         self.assertEqual(picks, {0})
 
