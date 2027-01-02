@@ -150,7 +150,7 @@ PYTHONPATH=src python scripts/analyze_vi_transfer.py \
 
 ## 6. Dữ liệu, Checkpoint & Kho lưu trữ
 
-- **Gói nộp cuối kỳ trên Google Drive** *(link công khai sẽ gắn chính thức khi đóng gói nộp cuối kỳ và ghi tại Mục 9 báo cáo PDF)* gồm:
+- **Gói nộp cuối kỳ trên Google Drive (công khai – Viewer)**: [LM49\_Final\_Submission](https://drive.google.com/drive/folders/1_MHs4PUpTjDfJiKdFqt9LFPcXSzroqAU) *(chứa gói nén đầy đủ nộp cuối kỳ, gắn đồng bộ tại Mục 9 báo cáo PDF)* gồm:
   - Dữ liệu đã chuẩn bị: `gsm8k-main-prepared/` (chứa `test_200_seed42.jsonl`, SHA-256: `0420bfb8f1068b8d94e6e0e90781098098a8e7dff01d07a80259b68816945cff`), `gsm8k-raw/`, và `vi-gsm8k-50/` (`vi_test_50_seed42.jsonl`, SHA-256: `714d632402683bfff8b020bf922e2f13ac3bf386dc325d42e438f4399ebc764d`).
   - Mã nguồn sạch và toàn bộ notebook thực nghiệm (`notebooks/`).
   - Hai adapter LoRA chính thức đã khóa SHA-256 — `Adapted Diffu-GRPO` (`4a96e39c...91cdf`) và `Sampled PKL` (`ee2c2585...bae93`) — cùng kết quả đánh giá (`task_c_results/`, `task_c_vi_results/`).
