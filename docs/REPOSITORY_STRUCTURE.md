@@ -28,7 +28,7 @@ LM49-Diffusion-Reasoning/
 │   ├── compare_runs.py                 # So sánh ghép cặp nhiều mô hình trên cùng danh sách ID
 │   ├── analyze_task_c.py               # Tính Wilson 95% CI, McNemar exact p, Bootstrap CI và phân rã lỗi (EN-200)
 │   └── analyze_vi_transfer.py          # Kiểm toán CPU & phân tích chuyển giao đa ngôn ngữ EN → VI (Vi-GSM8K-50)
-├── notebooks/                          # Các notebook Kaggle T4 chạy thực nghiệm, đánh giá EN-200 và Vi-GSM8K-50
+├── notebooks/                          # Các notebook Kaggle T4 (`train_*`, `eval_*`, `verification/` & `README.md`)
 ├── tests/                              # Bộ kiểm thử đơn vị và tích hợp trên CPU
 ├── docs/                               # Tài liệu nghiên cứu, thiết kế và báo cáo kết quả
 │   ├── phase_1/                        # Nghiên cứu nền, khảo sát PADRE/related work và Master Design

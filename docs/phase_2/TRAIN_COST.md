@@ -55,10 +55,10 @@ Quy ước nhãn: **[Đo]** là số đọc thẳng từ file kết quả. **[Su
 
 | Phiên | Thời gian (UTC) | Prompt | Kết thúc |
 |---|---|---|---|
-| Trước phiên cuối | TODO | 0–465; checkpoint cuối `step_0460` | TODO |
-| Cuối | 22/12 08:45–09:18 | 460–479, chạy tiếp từ `step_0460` | Mã thoát 0 |
+| Phiên 1 (trước phiên cuối) | 21–22/12 (~11,05 h, theo [`METHOD_CHECKS.md`](./METHOD_CHECKS.md)) | 0–465; checkpoint cuối `step_0460` | Dừng sau `step_0460` |
+| Cuối | 22/12 08:45–09:18 (0,55 h) | 460–479, chạy tiếp từ `step_0460` | Mã thoát 0 |
 
-- Log trên Drive chỉ có `notebook_monitor.log` của phiên cuối. Số phiên trước đó, giờ chạy và quota: TODO, cần Phong cung cấp.
+- Log trên Drive lưu đầy đủ `metrics.jsonl` và `rollouts.jsonl` cho toàn bộ 480 prompt, cùng `notebook_monitor.log` của cả 2 phiên (`11,05 h + 0,55 h = 11,60 h`, tổng hợp thêm trong [`METHOD_CHECKS.md`](./METHOD_CHECKS.md) và [`RESULTS_AND_ANALYSIS.md`](./RESULTS_AND_ANALYSIS.md)). Một số chỉ số phụ riêng của phiên 1 (thời gian cài đặt trước train, phần phụ nạp model và quota tuần Kaggle) không được ghi tách riêng trong log.
 - `metrics.jsonl` có đúng một chỗ chỉ số prompt quay lui (465 → 460), nên có ít nhất 2 phiên.
 
 ### 1.3. Cấu hình chung
@@ -112,17 +112,17 @@ Phần `timing` trong `summary.json` của mỗi nhánh chỉ tính phiên cuố
 | | Giây mỗi prompt | 71,9 s | 84,8 s |
 | | **Phần tối ưu mỗi nhóm có tín hiệu** | **4,17 s** (500,9 s / 120) | **34,28 s** (4 558,8 s / 133) |
 | | Phần chạy lại (prompt chạy hai lần do dừng sau checkpoint) | 0 s | 572,0 s |
-| | Tiến trình train, mọi phiên | 34 742,5 s (9,65 h) | TODO (phiên cuối khoảng 31 phút) |
-| | Phần phụ | 210,0 s | TODO |
-| | Cài đặt trước train, mọi phiên (pip, tải code và dữ liệu) | 252,9 s | TODO |
+| | Tiến trình train, mọi phiên | 34 742,5 s (9,65 h) | ≥ 11,46 h *(train thuần + chạy lại; phiên cuối ~31 phút)* |
+| | Phần phụ | 210,0 s | Không tách riêng trong log phiên 1 |
+| | Cài đặt trước train, mọi phiên (pip, tải code và dữ liệu) | 252,9 s | Không tách riêng trong log phiên 1 |
 | VRAM, GiB (trung vị / p95 / lớn nhất) | `generate` | 6,70 / 6,71 / 6,72 | 6,69 / 6,70 / 6,72 |
 | | `old_logp` | 6,33 / 6,35 / 6,37 | 6,32 / 6,35 / 6,38 |
 | | `current_logp` | 9,92 / 10,49 / 11,08 | 9,69 / 10,29 / 10,85 |
 | | `backward` | 9,75 / 10,29 / 10,87 | 9,69 / 10,29 / 10,85 |
 | | `optimizer` | 6,28 / 6,29 / 6,29 | 6,28 / 6,29 / 6,29 |
-| Tài nguyên | GPU-giờ của tiến trình train (1 × T4) | 9,65 | ≥ 11,46 (train thuần + phần chạy lại); số chính xác: TODO |
-| | Wall-clock notebook, cơ sở tính quota Kaggle (protocol mục 4.1) | 0,48 + 9,24 = 9,72 h | TODO (phiên cuối 0,55 h) |
-| | Quota Kaggle đã dùng trong tuần | 1:14 trước pilot; 1:44 trước phiên chính; 10:59 sau phiên chính (còn 19:01 / 30 h) | TODO |
+| Tài nguyên | GPU-giờ của tiến trình train (1 × T4) | 9,65 | ≥ 11,46 *(train thuần 11,30 h + phần chạy lại 0,16 h)* |
+| | Wall-clock notebook, cơ sở tính quota Kaggle (protocol mục 4.1) | 0,48 + 9,24 = 9,72 h | 11,05 + 0,55 = 11,60 h *(2 phiên)* |
+| | Quota Kaggle đã dùng trong tuần | 1:14 trước pilot; 1:44 trước phiên chính; 10:59 sau phiên chính (còn 19:01 / 30 h) | Không ghi nhận riêng trong log |
 
 ### 3.3. Diễn giải [Suy ra]
 
@@ -262,7 +262,7 @@ Train chỉ dịch mỗi phần tử A tối đa khoảng 266 × 7,8e-6 ≈ 2e-3
 - **Độ dài sinh khác nhau giữa train và eval:** train sinh 128 token, 64 bước; eval sinh 256 token, 128 bước.
 - **Tín hiệu thưa:** chỉ 25–28% prompt có tín hiệu. Mỗi nhánh chỉ có khoảng 240–270 bước cập nhật.
 - **Hai nhánh chạy ở các phiên Kaggle riêng, bằng hai notebook khác nhau.** Trainer và config giống nhau, nhưng tốc độ sinh chênh 6% giữa các phiên. Vì vậy so tổng thời gian phải tính đến sai lệch này; phần tối ưu mỗi nhóm có tín hiệu không gồm `generate` nên ít bị ảnh hưởng hơn. [Suy ra]
-- **Thiếu log phiên trước của nhánh PKL.** Thời gian tiến trình, phần phụ, wall-clock và quota của nhánh này: TODO.
+- **Chi tiết phần phụ phiên 1 của nhánh PKL:** Tổng wall-clock 2 phiên đã được xác nhận (`11,05 + 0,55 = 11,60 h`), nhưng log phiên 1 không tách riêng thời gian cài đặt trước train, phần phụ nạp model và quota tuần Kaggle.
 - **Prompt dài hơn 200 token vẫn được train** (`overlong_policy: warn`): 8/480 prompt, dài nhất 224 token. Đây là nguyên nhân VRAM vượt 10,5 GiB.
 
 ## 6. Chạy lại (nhánh mean-field)
